@@ -1,0 +1,32 @@
+{
+  "case_id": "duanshipin-synthetic-001",
+  "title": "分镜脚本",
+  "context": "合成输入，仅用于建仓与契约测试；正式任务须替换为真实授权数据并标注来源版本。",
+  "facts": {
+    "synthetic": true,
+    "scenario": "合成样例：分镜脚本；仅用于建仓与契约测试，不代表真实业务记录",
+    "draft": "合成稿件正文，仅用于结构测试。",
+    "page": {
+      "url": "https://example.invalid/synthetic",
+      "title": "合成页面"
+    },
+    "target_queries": [
+      "合成目标查询"
+    ],
+    "platforms": [
+      "合成平台A",
+      "合成平台B"
+    ],
+    "word_count": 120
+  },
+  "sources": [
+    {
+      "name": "分镜脚本合成样例",
+      "version": "2026-12-10",
+      "note": "synthetic fixture"
+    }
+  ],
+  "user_preferences": [
+    "待阶段 B 由用户输入补充"
+  ]
+}
