@@ -1,6 +1,6 @@
 # AGENTS.md
 
-本仓属于 `next40-20261210`，任务 ID `next40-34-duanshipin-20261210`。
+本仓属于 `next40-20261210`，任务 ID `next40-34-storyboard-script-20261210`。
 
 ## 必读
 
@@ -10,8 +10,8 @@
 
 ## 工程入口
 
-- CLI：`python -m duanshipin intake --input examples/duanshipin-case.json`
-- Web：`uvicorn duanshipin.iface.web:app`
+- CLI：`python -m storyboard_script intake --input examples/storyboard-script-case.json`
+- Web：`uvicorn storyboard_script.iface.web:app`
 - 测试：`pytest -q`
 - 静态检查：`ruff check .`
 

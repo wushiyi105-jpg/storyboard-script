@@ -20,8 +20,8 @@ The model performs semantic judgement, evidence selection, attribution, routing,
 python -m venv .venv
 . .venv/bin/activate
 pip install -e ".[dev]"
-python -m duanshipin intake --input examples/duanshipin-case.json --out draft.json
-uvicorn duanshipin.iface.web:app --reload
+python -m storyboard_script intake --input examples/storyboard-script-case.json --out draft.json
+uvicorn storyboard_script.iface.web:app --reload
 ```
 
 ## Author

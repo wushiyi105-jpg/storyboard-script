@@ -1,5 +1,5 @@
 {
-  "case_id": "duanshipin-synthetic-001",
+  "case_id": "storyboard-script-synthetic-001",
   "title": "分镜脚本",
   "context": "合成输入，仅用于建仓与契约测试；正式任务须替换为真实授权数据并标注来源版本。",
   "facts": {

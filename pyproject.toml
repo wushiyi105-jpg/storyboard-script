@@ -3,7 +3,7 @@ requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [project]
-name = "duanshipin"
+name = "storyboard_script"
 version = "0.1.0"
 description = "分镜脚本：脚本→分镜结构化"
 readme = "README.md"
@@ -26,10 +26,10 @@ dev = [
 ]
 
 [project.scripts]
-duanshipin = "duanshipin.iface.cli:app"
+storyboard_script = "storyboard_script.iface.cli:app"
 
 [tool.hatch.build.targets.wheel]
-packages = ["duanshipin"]
+packages = ["storyboard_script"]
 
 [tool.ruff]
 line-length = 100
@@ -39,4 +39,4 @@ target-version = "py310"
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["duanshipin"]
+known-first-party = ["storyboard_script"]

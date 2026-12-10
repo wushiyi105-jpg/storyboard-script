@@ -1,4 +1,4 @@
-"""Stage-A contract tests for duanshipin."""
+"""Stage-A contract tests for storyboard_script."""
 from __future__ import annotations
 
 import json
@@ -8,12 +8,12 @@ from typing import Any
 from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
-from duanshipin.domain.engine import CaseValidationError, build_draft, canonical_digest
-from duanshipin.iface.cli import app
-from duanshipin.iface.web import app as web_app
+from storyboard_script.domain.engine import CaseValidationError, build_draft, canonical_digest
+from storyboard_script.iface.cli import app
+from storyboard_script.iface.web import app as web_app
 
 ROOT = Path(__file__).resolve().parents[1]
-SAMPLE_PATH = ROOT / "examples" / "duanshipin-case.json"
+SAMPLE_PATH = ROOT / "examples" / "storyboard-script-case.json"
 runner = CliRunner()
 client = TestClient(web_app)
 
@@ -24,7 +24,7 @@ def sample() -> dict[str, Any]:
 
 def test_sample_is_synthetic_and_complete() -> None:
     case = sample()
-    assert case["case_id"] == "duanshipin-synthetic-001"
+    assert case["case_id"] == "storyboard-script-synthetic-001"
     assert case["facts"]["synthetic"] is True
     assert case["sources"]
 

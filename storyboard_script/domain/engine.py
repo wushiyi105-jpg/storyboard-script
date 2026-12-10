@@ -1,4 +1,4 @@
-"""Deterministic validation and stage-A draft shell for duanshipin."""
+"""Deterministic validation and stage-A draft shell for storyboard_script."""
 from __future__ import annotations
 
 import hashlib

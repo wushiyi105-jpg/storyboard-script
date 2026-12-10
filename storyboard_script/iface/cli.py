@@ -1,4 +1,4 @@
-"""Typer command line for duanshipin."""
+"""Typer command line for storyboard_script."""
 from __future__ import annotations
 
 import json
@@ -8,8 +8,8 @@ from typing import Annotated
 import typer
 from rich.console import Console
 
-from duanshipin import __version__
-from duanshipin.domain.engine import CaseValidationError, build_draft, load_case
+from storyboard_script import __version__
+from storyboard_script.domain.engine import CaseValidationError, build_draft, load_case
 
 app = typer.Typer(help="分镜脚本：脚本→分镜结构化")
 console = Console()
@@ -36,8 +36,8 @@ def intake(
 @app.command()
 def doctor() -> None:
     """Report package and sample availability."""
-    sample = Path(__file__).resolve().parents[2] / "examples" / "duanshipin-case.json"
-    console.print(f"package=duanshipin version={__version__}")
+    sample = Path(__file__).resolve().parents[2] / "examples" / "storyboard-script-case.json"
+    console.print(f"package=storyboard_script version={__version__}")
     console.print(f"sample={'ok' if sample.exists() else 'missing'} path={sample}")
     if not sample.exists():
         raise typer.Exit(1)

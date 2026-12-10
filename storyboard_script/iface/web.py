@@ -1,4 +1,4 @@
-"""FastAPI entry point for duanshipin."""
+"""FastAPI entry point for storyboard_script."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -8,8 +8,8 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
-from duanshipin import __version__
-from duanshipin.domain.engine import CaseValidationError, build_draft
+from storyboard_script import __version__
+from storyboard_script.domain.engine import CaseValidationError, build_draft
 
 app = FastAPI(title="分镜脚本", version=__version__)
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[1] / "templates"))
