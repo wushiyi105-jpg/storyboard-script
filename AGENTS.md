@@ -10,7 +10,7 @@
 
 ## 工程入口
 
-- CLI：`python -m storyboard_script intake --input examples/storyboard-script-case.json`
+- CLI：`python -m storyboard_script run --input examples/storyboard-script-case.json`
 - Web：`uvicorn storyboard_script.iface.web:app`
 - 测试：`pytest -q`
 - 静态检查：`ruff check .`

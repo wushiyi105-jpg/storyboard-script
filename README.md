@@ -1,22 +1,22 @@
 # 分镜脚本
 
-脚本→分镜结构化。本仓从「内容/创作」场景的独立任务出发，不做通用聊天壳。
+脚本→分镜表与口播稿。本仓从「内容/创作」场景的独立任务出发，不做通用聊天壳。
 
 ## 当前阶段
 
-阶段 A：原创骨架已建立。运行时模型核心路径尚未实现，正式结果不得由规则假装完成。当前 CLI/Web 只提供输入校验、硬事实摘要与 `model_pending` 草稿壳，后续阶段 B 才补齐真实模型调用、确认保存和导出。
+阶段 B：运行时模型已接入核心任务。程序先算清每行字数、每镜秒数、总时长与目标区间判定，再把行与硬事实交给模型排镜头；模型只决定景别、运镜、节奏、画面、字幕与表演提示，**不能改字数、秒数和判定**。产物经 22 项门禁校验后才允许确认保存。
 
 ## 核心模型任务
 
 > 把用户脚本生成可编辑的镜头口播序列并校验总时长
 
-正式产物：分镜表与口播稿
+正式产物：分镜表（Markdown 表格）与口播稿（纯文本）。
 
-模型负责语义判断、证据选择、归因、分办或生成内容；金额、比率、阈值、资格等硬条件由程序先算，模型不得改写。无模型、超时、非法输出或未知引用时保留输入和失败状态，不伪造成功。
+模型负责镜头设计与文字组织；时长、数字、字幕截取范围、总时长达标与否都由程序先算。无模型、超时、非法输出、改数字或改写口播都会显式失败，不会伪造成成功。
 
 ## 硬事实与来源
 
-时长/镜头/节奏 规则拆解。样例为合成数据，只用于契约测试，不代表实时数据库；正式使用须标注地区、生效日期、版本和来源。
+样例为合成茶叶品牌短片：6 行脚本、93 字、按每秒 4.2 字算出 22.2 秒，目标 22 秒 ±2.6 秒，判定「达标」。样例只用于链路与门禁验证，不代表真实拍摄记录。
 
 ## 快速开始
 
@@ -24,36 +24,38 @@
 python -m venv .venv
 . .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
-python -m storyboard_script intake --input examples/storyboard-script-case.json --out draft.json
+python -m storyboard_script run --input examples/storyboard-script-case.json
+python -m storyboard_script export --report-id SB-XXXXXXXXXXXX --format md
 uvicorn storyboard_script.iface.web:app --reload
 ```
 
-- CLI 独立读取 JSON 输入，写出 `model_pending` 草稿，并对缺失字段返回退出码 2。
-- Web 提供 `GET /`、`POST /intake` 与 `GET /healthz`，返回同一领域草稿结构。
-- `python -m storyboard_script doctor` 检查包版本和样例可读性。
+- CLI 8 命令：`intake / run / show / export / revise / confirm / history / doctor`。
+- Web 12 端点：`/`、`/intake`、`GET|POST /reports`、`/reports/{id}`、`/page`、`/sheet`、`/voiceover`、`/edits`、`/confirm`、`/sample`、`/healthz`。
+- 退出码：2 输入无效、3 模型未配置、4 超时、5 输出或门禁失败、6 改稿被拒、7 找不到、8 已确认或篡改。
 
-## 输入样例
+## 门禁（22 项）
 
-`examples/storyboard-script-case.json` 为合成契约样例，结构包含 `case_id`、`title`、`context`、`facts`、`sources`。请勿把它当作真实业务记录。
+结构 4（镜数、镜号、枚举、覆盖）、口播 3（逐字、拼接、字幕）、时长 4（每镜、自洽、合计、判定）、画面 3（长度、禁数字、相邻不重复）、覆盖 3（数字、必保词组、来源）、文字 3（标题、摘要长度、锚点）、一致性 2（checks/risks、表格行数）。
 
 ## 目录
 
 ```text
 storyboard_script/
-  domain/       输入校验与草稿壳
+  domain/       spec / facts / model / gate / render / store / engine
   iface/        Typer CLI / FastAPI Web
-  templates/    Web 首页
+  templates/    首页与分镜明细页
 examples/       合成输入
+scripts/        CI 合成证据脚本
 docs/           商用标准、AI 能力边界、构建状态
-tests/          契约测试
+tests/          契约 / 事实 / 模型 / 门禁 / 流程
 ```
 
 ## 开发边界
 
-- Python 3.10+；依赖用途与运行/开发区分见 `pyproject.toml`。
-- 不在仓库内提交真实 Key；`.env.example` 仅列变量名。
-- 阶段 B 起用合成 OpenAI 兼容 HTTP 端点跑通真实模型路径，真实模型效果另行记录。
-- 商用标准全文见 `docs/PRODUCT_STANDARD.md`，能力边界见 `docs/AI_CAPABILITIES.md`。
+- Python 3.10+；依赖区分运行与开发，见 `pyproject.toml`。
+- 不在仓库内提交真实 Key；`.env.example` 只列变量名。
+- CI 用合成 OpenAI 兼容 HTTP 端点跑真实模型路径；真实模型效果另行记录。
+- 商用标准见 `docs/PRODUCT_STANDARD.md`，能力边界见 `docs/AI_CAPABILITIES.md`。
 
 ## 作者
 

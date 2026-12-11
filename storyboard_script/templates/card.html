@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ record.report_id }} · 分镜脚本</title>
+  <style>
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+           background: #f3f6f2; color: #1b231d; }
+    main { max-width: 1000px; margin: 0 auto; padding: 40px 20px 64px; }
+    .card { background: #fff; border: 1px solid #d9e2d6; border-radius: 18px;
+            padding: 26px; margin-bottom: 18px; box-shadow: 0 10px 26px rgba(30, 50, 32, .06); }
+    h1 { margin: 8px 0 6px; font-size: 26px; }
+    h2 { margin: 0 0 12px; font-size: 17px; }
+    p, li { line-height: 1.7; color: #465244; }
+    code { background: #f1f4ef; padding: 2px 6px; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #e8eee4; vertical-align: top; }
+    .pill { display: inline-block; border-radius: 999px; padding: 3px 9px; font-size: 12px;
+            background: #e9f3e4; color: #3d6b34; }
+    .fail { background: #fdeaea; color: #a02a2a; }
+    .muted { color: #7b867a; font-size: 13px; }
+  </style>
+</head>
+<body>
+<main>
+  <section class="card">
+    <span class="pill">{{ record.status }} · v{{ record.version }}</span>
+    <h1>{{ record.title }}</h1>
+    <p class="muted">{{ record.report_id }} / {{ record.shot_count }} 镜 /
+      {{ "%.1f"|format(record.total_seconds) }} 秒 / 判定 {{ record.verdict }}</p>
+    <p>{{ anchors|join("；") }}</p>
+    <p>分镜表：<a href="/sheet?report_id={{ record.report_id }}">Markdown</a> ·
+       口播稿：<a href="/voiceover?report_id={{ record.report_id }}">纯文本</a></p>
+  </section>
+
+  <section class="card">
+    <h2>分镜表</h2>
+    <table>
+      <tr><th>镜号</th><th>景别</th><th>运镜</th><th>节奏</th><th>时长</th><th>转场</th>
+          <th>画面</th><th>字幕</th></tr>
+      {% for shot in shots %}
+      <tr>
+        <td>{{ shot.shot_id }}</td>
+        <td>{{ shot.shot_type }}</td>
+        <td>{{ shot.camera_move }}</td>
+        <td>{{ shot.pace }}</td>
+        <td>{{ "%.1f"|format(shot.duration_seconds) }}s</td>
+        <td>{{ shot.transition }}</td>
+        <td>{{ shot.visual }}</td>
+        <td>{{ shot.subtitle }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>口播稿</h2>
+    {% for shot in shots %}
+      {% set row = lines[loop.index0] %}
+      <p><strong>{{ shot.shot_id }}</strong>
+        <span class="muted">{{ "%.1f"|format(row.start_seconds) }}–{{ "%.1f"|format(row.end_seconds) }} 秒 ·
+        {{ shot.shot_type }} · {{ shot.camera_move }}</span><br>
+        {{ shot.voiceover }}<br>
+        <span class="muted">表演：{{ shot.performance_note }}｜声音：{{ shot.sfx_note }}</span></p>
+    {% endfor %}
+  </section>
+
+  <section class="card">
+    <h2>门禁</h2>
+    <table>
+      {% for gate in gates %}
+      <tr>
+        <td>{{ gate.gate }}</td>
+        <td><span class="pill {{ '' if gate.passed else 'fail' }}">{{ '通过' if gate.passed else '失败' }}</span></td>
+        <td>{{ gate.note }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </section>
+</main>
+</body>
+</html>

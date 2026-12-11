@@ -1,32 +1,47 @@
 {
   "case_id": "storyboard-script-synthetic-001",
-  "title": "分镜脚本",
-  "context": "合成输入，仅用于建仓与契约测试；正式任务须替换为真实授权数据并标注来源版本。",
+  "title": "山雾茶铺 · 秋季新茶短片",
+  "context": "合成样例：一段竖屏短视频口播脚本，仅用于链路与门禁验证，不代表真实拍摄执行记录。",
   "facts": {
     "synthetic": true,
-    "scenario": "合成样例：分镜脚本；仅用于建仓与契约测试，不代表真实业务记录",
-    "draft": "合成稿件正文，仅用于结构测试。",
-    "page": {
-      "url": "https://example.invalid/synthetic",
-      "title": "合成页面"
-    },
-    "target_queries": [
-      "合成目标查询"
+    "scenario": "合成样例：茶叶品牌秋季新茶短视频，六行口播对应六个镜头",
+    "channel": "抖音",
+    "aspect": "9:16",
+    "tone": "克制、口语、不喊口号",
+    "speech_rate": 4.2,
+    "target_seconds": 22,
+    "tolerance_ratio": 0.12,
+    "must_keep": [
+      "400 斤",
+      "7 天"
     ],
-    "platforms": [
-      "合成平台A",
-      "合成平台B"
-    ],
-    "word_count": 120
+    "script": "清晨五点，山雾还没散，茶农已经在海拔 1200 米的坡上采第一轮嫩芽。\n这一批只做 400 斤，采完就停手。\n杀青只用柴火，锅温到 80 度才下叶。\n40 分钟里要翻 30 次，全靠手感。\n冷下来再装罐，7 天之后才开卖。\n想喝今年的新茶，评论区留一句山雾。"
   },
   "sources": [
     {
-      "name": "分镜脚本合成样例",
-      "version": "2026-12-10",
-      "note": "synthetic fixture"
+      "id": "SRC-01",
+      "name": "平台短视频时长与画幅规范",
+      "version": "2026-11",
+      "kind": "official",
+      "text": "竖屏 9:16，单条 15 到 60 秒，开头三秒必须出现主体。"
+    },
+    {
+      "id": "SRC-02",
+      "name": "品牌口播与文案口径",
+      "version": "2026-10",
+      "kind": "internal",
+      "text": "口播逐字保留原稿，不承诺功效，不改写原文数字。"
+    },
+    {
+      "id": "SRC-03",
+      "name": "拍摄执行手册",
+      "version": "2026-09",
+      "kind": "internal",
+      "text": "每镜 3 到 8 秒，转场以硬切为主，画面描述不写具体尺寸。"
     }
   ],
   "user_preferences": [
-    "待阶段 B 由用户输入补充"
+    "字幕从原文截取，不改写口播",
+    "总时长以程序测算为准"
   ]
 }

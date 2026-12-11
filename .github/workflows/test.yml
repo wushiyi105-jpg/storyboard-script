@@ -16,21 +16,157 @@ jobs:
         python-version: ["3.10", "3.12"]
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+
       - name: Install
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
+
       - name: Lint
         run: ruff check .
+
+      - name: Compile
+        run: python -m compileall -q storyboard_script scripts tests
+
       - name: Test
         run: pytest -q --junitxml=junit.xml
+
+      - name: Synthetic evidence
+        run: python scripts/ci_evidence.py | tee build/ci-summary.json
+
+      - name: Verify facts
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from storyboard_script.domain.facts import compute_facts
+          case = json.loads(Path("examples/storyboard-script-case.json").read_text(encoding="utf-8"))
+          facts = compute_facts(case)
+          assert facts["line_count"] == 6
+          assert facts["total_chars"] == 93
+          assert facts["total_seconds"] == 22.2
+          assert facts["verdict"] == "on_target"
+          assert facts["anchors"] == [
+              "全稿 93 字", "共 6 个镜头", "预计 22.2 秒",
+              "目标 22.0 秒", "判定 达标",
+          ]
+          assert facts["lines"][2]["numbers"] == ["80"]
+          print("facts ok", facts["counts"])
+          PY
+
+      - name: Verify determinism
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          summary = json.loads(Path("build/ci-summary.json").read_text(encoding="utf-8"))
+          assert summary["deterministic"] is True
+          assert summary["http_requests"] == 1
+          assert len(summary["storyboard_sha256"]) == 64
+          print("determinism ok", summary["report_id"], summary["storyboard_sha256"][:12])
+          PY
+
+      - name: Verify gates
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          summary = json.loads(Path("build/ci-summary.json").read_text(encoding="utf-8"))
+          assert summary["gates"] == {"passed": 22, "total": 22}, summary["gates"]
+          assert summary["shots"] == 6
+          assert summary["verdict"] == "on_target"
+          print("gates ok", summary["gates"])
+          PY
+
+      - name: Verify failure modes
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          summary = json.loads(Path("build/ci-summary.json").read_text(encoding="utf-8"))
+          assert "G3-1" in summary["gate_failure"], summary["gate_failure"]
+          assert summary["missing_config"] == "ModelConfigError"
+          print("failure modes ok", summary["gate_failure"])
+          PY
+
+      - name: Verify sheet and voiceover
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          board = Path("build/board.md").read_text(encoding="utf-8")
+          voice = Path("build/voiceover.txt").read_text(encoding="utf-8")
+          assert board.count("| S-0") == 6
+          assert "## 3 分镜表" in board and "## 4 口播稿" in board
+          assert voice.count("口播：") == 6
+          case = json.loads(Path("examples/storyboard-script-case.json").read_text(encoding="utf-8"))
+          for line in case["facts"]["script"].split("\n"):
+              assert line.strip() in voice, line
+          print("sheet ok", len(board.encode()), len(voice.encode()))
+          PY
+
+      - name: Verify evidence
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          evidence = json.loads(Path("build/synthetic-http-evidence.json").read_text(encoding="utf-8"))
+          summary = json.loads(Path("build/ci-summary.json").read_text(encoding="utf-8"))
+          assert evidence["http_requests"] == 1
+          assert evidence["gates"]["passed"] == evidence["gates"]["total"] == 22
+          assert evidence["bytes"]["storyboard"] > 3000
+          assert evidence["bytes"]["voiceover"] > 500
+          assert evidence["digests"]["storyboard_sha256"] == summary["storyboard_sha256"]
+          assert evidence["report_id"] == summary["report_id"]
+          print("evidence ok", evidence["report_id"])
+          PY
+
       - name: Upload JUnit
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: junit-${{ matrix.python-version }}
           path: junit.xml
+          if-no-files-found: warn
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-evidence-${{ matrix.python-version }}
+          path: |
+            build/synthetic-http-evidence.json
+            build/ci-summary.json
+          if-no-files-found: warn
+
+      - name: Write summary
+        if: always()
+        run: |
+          {
+            echo "### storyboard-script ${{ matrix.python-version }}"
+            echo '```json'
+            cat build/ci-summary.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Show evidence
+        if: always()
+        run: cat build/synthetic-http-evidence.json
+
+      - name: Show sheet head
+        if: always()
+        run: head -n 30 build/board.md
+
+      - name: Upload storyboard
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: storyboard-${{ matrix.python-version }}
+          path: |
+            build/board.md
+            build/voiceover.txt
           if-no-files-found: warn

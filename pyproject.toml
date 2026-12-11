@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "storyboard_script"
-version = "0.1.0"
-description = "分镜脚本：脚本→分镜结构化"
+version = "0.2.0"
+description = "分镜脚本：脚本→分镜表与口播稿，程序算时长、模型排镜头"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
@@ -40,3 +40,4 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["storyboard_script"]
+

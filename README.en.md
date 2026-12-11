@@ -1,26 +1,23 @@
-# 分镜脚本
+# Storyboard Script
 
-脚本→分镜结构化. This repository is an independent task tool for the "内容/创作" domain, not a generic chat wrapper.
+Script to storyboard and voiceover script for short vertical video. Independent task tool for content production, not a chat wrapper.
 
-## Stage
+## Stage B
 
-Stage A: original repository skeleton. The runtime model path is not implemented yet. The CLI and Web entry points currently validate input, summarize deterministic facts, and emit a `model_pending` draft only. Stage B will add the real model call, confirmation, persistence, and export.
+The runtime model now drives the core task. Code measures every line (characters, per-shot seconds, total seconds, target verdict) first; the model only designs shots: framing, camera move, pace, visual, subtitle, performance notes. It cannot change characters, seconds, or the verdict. Results must pass 22 gates before confirmation.
 
 ## Core model task
 
 > 把用户脚本生成可编辑的镜头口播序列并校验总时长
 
-Formal artifact: 分镜表与口播稿
-
-The model performs semantic judgement, evidence selection, attribution, routing, or generation. Amounts, ratios, thresholds, and eligibility are computed by code first and cannot be rewritten by the model. Missing model configuration, timeouts, invalid output, and unknown references keep an explicit failure state; they never fabricate success.
+Formal artifacts: storyboard table and voiceover script.
 
 ## Quick start
 
 ```bash
-python -m venv .venv
-. .venv/bin/activate
 pip install -e ".[dev]"
-python -m storyboard_script intake --input examples/storyboard-script-case.json --out draft.json
+python -m storyboard_script run --input examples/storyboard-script-case.json
+python -m storyboard_script export --report-id SB-XXXXXXXXXXXX --format txt
 uvicorn storyboard_script.iface.web:app --reload
 ```
 
