@@ -85,7 +85,7 @@ def test_g2_2_full_concat_mismatch(facts: dict) -> None:
 
 def test_g2_3_subtitle_too_long(facts: dict) -> None:
     output = _output(facts)
-    output["shots"][0]["subtitle"] = output["shots"][0]["voiceover"][:21]
+    output["shots"][0]["subtitle"] = output["shots"][0]["voiceover"].replace(" ", "")[:21]
     assert _failed(facts, output, "G2-3")
 
 

@@ -36,7 +36,9 @@ jobs:
         run: pytest -q --junitxml=junit.xml
 
       - name: Synthetic evidence
-        run: python scripts/ci_evidence.py | tee build/ci-summary.json
+        run: |
+          mkdir -p build
+          python scripts/ci_evidence.py | tee build/ci-summary.json
 
       - name: Verify facts
         run: |

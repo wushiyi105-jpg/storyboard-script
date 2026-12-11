@@ -75,7 +75,7 @@ def test_parse_output_rejects_shot_field_types(facts: dict) -> None:
 
 
 def test_transport_requires_configuration(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in ("BASE_URL", "API_KEY", "NAME"):
+    for name in ("BASE_URL", "API_KEY", "MODEL"):
         monkeypatch.delenv(getattr(model, f"ENV_{name}"), raising=False)
     transport = model.HttpTransport()
     with pytest.raises(ModelConfigError, match="model not configured"):
@@ -87,7 +87,10 @@ def test_transport_calls_stub_once(stub, monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setenv(model.ENV_API_KEY, "test-key")
     monkeypatch.setenv(model.ENV_MODEL, "stub-model")
     transport = model.HttpTransport(timeout=5)
-    content = transport.complete([{"role": "user", "content": "{}"}])
+    content = transport.complete([
+        {"role": "system", "content": "stub"},
+        {"role": "user", "content": "{}"},
+    ])
     assert "choices" in json.loads(content) or content
     assert len(stub.requests) == 1
     assert stub.requests[0]["model"] == "stub-model"

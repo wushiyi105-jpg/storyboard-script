@@ -110,15 +110,24 @@ class StubModel:
                     self.end_headers()
                     self.wfile.write(b'{"error":"stub"}')
                     return
-                if outer.raw_content is not None:
-                    content = outer.raw_content
-                else:
-                    payload = json.loads(body["messages"][1]["content"])
-                    if payload.get("lines"):
-                        result = build_output(payload)
+                try:
+                    if outer.raw_content is not None:
+                        content = outer.raw_content
                     else:
-                        result = {"ok": True, "note": "stub echo"}
-                    content = json.dumps(result, ensure_ascii=False)
+                        payload = json.loads(body["messages"][-1]["content"])
+                        if payload.get("lines"):
+                            result = build_output(payload)
+                        else:
+                            result = {"ok": True, "note": "stub echo"}
+                        content = json.dumps(result, ensure_ascii=False)
+                except Exception as exc:  # noqa: BLE001 - stub must answer, never drop
+                    data = json.dumps({"error": str(exc)}).encode("utf-8")
+                    self.send_response(500)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return
                 data = json.dumps(envelope(json.loads(content)), ensure_ascii=False).encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
