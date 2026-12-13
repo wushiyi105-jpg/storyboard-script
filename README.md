@@ -62,5 +62,4 @@ tests/          契约 / 事实 / 模型 / 门禁 / 流程 / Agent
 
 ## 作者
 
-大钊 · GitHub @wushiyi105-jpg · 17382987315
-
+Ophelia Hartwell · GitHub @wushiyi105-jpg · CandiceUrbanova@outlook.com

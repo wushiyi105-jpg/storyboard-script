@@ -23,4 +23,4 @@ uvicorn storyboard_script.iface.web:app --reload
 
 ## Author
 
-Dazhao · GitHub @wushiyi105-jpg · 17382987315
+Ophelia Hartwell · GitHub @wushiyi105-jpg · CandiceUrbanova@outlook.com
