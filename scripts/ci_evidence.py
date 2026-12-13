@@ -1,4 +1,5 @@
 """CI evidence: one synthetic HTTP run, gate checks and failure modes."""
+
 from __future__ import annotations
 
 import json
@@ -9,6 +10,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from storyboard_script.domain.agent import (  # noqa: E402
+    ENV_AGENT_EVIDENCE,
+    confirm_agent,
+    run_agent_report,
+)
 from storyboard_script.domain.engine import run_report  # noqa: E402
 from storyboard_script.domain.facts import compute_facts  # noqa: E402
 from storyboard_script.domain.gate import GateFailure  # noqa: E402
@@ -28,6 +34,27 @@ def configure(stub: StubModel, db_name: str, evidence: Path) -> None:
     os.environ["STORYBOARD_SCRIPT_MODEL_TIMEOUT"] = "5"
     os.environ["STORYBOARD_SCRIPT_DB"] = str(BUILD / db_name)
     os.environ["STORYBOARD_SCRIPT_SYNTHETIC_EVIDENCE"] = str(evidence)
+
+
+class PlanDecider:
+    """Deterministic synthetic planner matching the real tool-or-final protocol."""
+
+    def __init__(self, output: dict) -> None:
+        self.output = output
+        self.requests_made = 0
+
+    def __call__(self, context: dict, trace: list) -> dict:
+        self.requests_made += 1
+        if not trace:
+            return {"action": "tool", "tool": "storyboard_overview", "args": {}, "reason": "总览"}
+        if len(trace) == 1:
+            return {
+                "action": "tool",
+                "tool": "duration_detail",
+                "args": {"shot_id": "S-01"},
+                "reason": "核对首镜秒数",
+            }
+        return {"action": "final", "output": self.output, "reason": "事实已核对"}
 
 
 def main() -> int:
@@ -96,6 +123,31 @@ def main() -> int:
         "deterministic": True,
         "gate_failure": gate_error,
         "missing_config": "ModelConfigError",
+    }
+
+    agent_target = BUILD / "agent-evidence.json"
+    os.environ[ENV_AGENT_EVIDENCE] = str(agent_target)
+    os.environ["STORYBOARD_SCRIPT_DB"] = str(BUILD / "ci-agent.sqlite3")
+    agent_store = Store(BUILD / "ci-agent.sqlite3")
+    try:
+        agent_record = run_agent_report(CASE, agent_store, PlanDecider(build_output(facts)))
+        confirmed = confirm_agent(agent_store, agent_record["report_id"])
+    finally:
+        agent_store.close()
+    agent_payload = json.loads(agent_target.read_text(encoding="utf-8"))
+    if confirmed["status"] != "confirmed":
+        raise SystemExit("agent confirm did not reach confirmed")
+    if agent_payload["gate_passed"] != 22 or agent_payload["tool_calls"] < 2:
+        raise SystemExit("agent evidence did not prove 22 gates and two tools")
+    summary["agent"] = {
+        "report_id": agent_payload["review_id"],
+        "status": confirmed["status"],
+        "tool_calls": agent_payload["tool_calls"],
+        "tools": agent_payload["tools"],
+        "gates": {"passed": agent_payload["gate_passed"], "total": agent_payload["gate_checks"]},
+        "plan_sha256": agent_payload["plan_sha256"],
+        "final_sha256": agent_payload["final_sha256"],
+        "trace_sha256": agent_payload["trace_sha256"],
     }
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 0

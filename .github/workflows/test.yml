@@ -40,6 +40,10 @@ jobs:
           mkdir -p build
           python scripts/ci_evidence.py | tee build/ci-summary.json
 
+      - name: Agent evidence
+        run: |
+          python scripts/agent_evidence.py | tee build/agent-summary.json
+
       - name: Verify facts
         run: |
           python - <<'PY'
@@ -95,6 +99,24 @@ jobs:
           print("failure modes ok", summary["gate_failure"])
           PY
 
+      - name: Verify agent evidence
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          summary = json.loads(Path("build/agent-summary.json").read_text(encoding="utf-8"))
+          assert summary["status"] == "confirmed", summary["status"]
+          assert summary["tool_calls"] >= 2, summary["tool_calls"]
+          assert len(summary["tools"]) >= 2, summary["tools"]
+          assert summary["http_requests"] >= 3, summary["http_requests"]
+          assert summary["gates"] == {"passed": 22, "total": 22}, summary["gates"]
+          assert len(summary["plan_sha256"]) == 64
+          assert len(summary["final_sha256"]) == 64
+          assert len(summary["trace_sha256"]) == 64
+          assert summary["shot_count"] == 6
+          print("agent evidence ok", summary["review_id"], summary["tools"])
+          PY
+
       - name: Verify sheet and voiceover
         run: |
           python - <<'PY'
@@ -143,6 +165,16 @@ jobs:
           path: |
             build/synthetic-http-evidence.json
             build/ci-summary.json
+          if-no-files-found: warn
+
+      - name: Upload agent evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-evidence-${{ matrix.python-version }}
+          path: |
+            build/agent-evidence.json
+            build/agent-summary.json
           if-no-files-found: warn
 
       - name: Write summary

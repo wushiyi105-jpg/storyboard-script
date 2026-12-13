@@ -1,4 +1,5 @@
 """Storyboard pipeline: facts, runtime model, gates, storage and evidence."""
+
 from __future__ import annotations
 
 import hashlib
@@ -9,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from storyboard_script.domain import spec
+from storyboard_script.domain.ai_settings import apply_env
 from storyboard_script.domain.facts import (
     FactsError,
     compute_facts,
@@ -57,6 +59,7 @@ FACT_KEYS = (
     "lines",
     "sources",
     "must_keep",
+    "allowed_numbers",
     "channel",
     "aspect",
     "tone",
@@ -171,6 +174,7 @@ def _now() -> str:
 
 def _store_facts(facts: dict[str, Any]) -> dict[str, Any]:
     stored = {key: facts[key] for key in FACT_KEYS}
+    stored["case_id"] = facts.get("case_id", "")
     stored["draft_sha256"] = sha256_text(trace_text(facts))
     return stored
 
@@ -222,6 +226,7 @@ def run_report(
     except FactsError as exc:
         raise CaseValidationError(str(exc)) from exc
     if transport is None:
+        apply_env()
         transport = HttpTransport()
     content = transport.complete(build_messages(facts))
     output = parse_output(content)

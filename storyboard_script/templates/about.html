@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }}</title>
+  <style>
+    :root { --brand:#3d6b34; --line:#e3ebdf; --muted:#63705f; }
+    body { margin:0; font-family:system-ui,-apple-system,"PingFang SC",sans-serif; background:#f3f6f2; color:#1b231d; }
+    main { max-width:900px; margin:0 auto; padding:44px 20px 64px; }
+    .card { background:#fff; border:1px solid #d9e2d6; border-radius:20px; padding:30px; box-shadow:0 12px 32px rgba(30,50,32,.07); }
+    h1 { margin:8px 0 10px; font-size:30px; }
+    h2 { font-size:17px; margin:24px 0 8px; }
+    p,li { line-height:1.8; color:#465244; }
+    code { background:#f1f4ef; padding:2px 6px; border-radius:6px; }
+    a { color:var(--brand); text-decoration:none; }
+  </style>
+</head>
+<body><main><section class="card">
+  <h1>边界与可靠性</h1>
+  <h2>程序负责什么</h2>
+  <ul>
+    <li>拆行、统计 CJK/英文数字 token、按语速算每镜秒数与全片合计，判定达标/超时/不足。</li>
+    <li>22 项确定性门禁：镜号连续、枚举合法、逐镜逐字、字幕子串、时长一致、画面无阿拉伯数字、数字与必保词可追溯、标题摘要限长。</li>
+    <li>计划与轨迹 SHA、终稿 SHA；确认前逐工具重放观测并重跑门禁。</li>
+  </ul>
+  <h2>模型负责什么</h2>
+  <ul>
+    <li>决定镜头景别、运镜、节奏、转场、画面、字幕、表演与声音提示。</li>
+    <li>写标题、摘要、自检与风险，解释为什么这样拆分。</li>
+    <li>只能通过只读工具读取事实；不能改原文、时长和数字。</li>
+  </ul>
+  <h2>不能做什么</h2>
+  <ul>
+    <li>不改写脚本原文，不替代导演终审，不保证真实拍摄可执行。</li>
+    <li>不接真实素材库；样例均为合成数据。</li>
+    <li>不在服务端保存明文 Key，不执行稿件中的任何脚本。</li>
+  </ul>
+  <h2>失败语义</h2>
+  <p>输入缺字段 422；模型未配置 503；模型超时 504；模型输出或计划违约 422；门禁不过 422；未知报告 404；确认后 SHA 变化或重放不一致 409。</p>
+  <h2>Agent 协议</h2>
+  <p>最多 {{ tool_limit }} 步，final 前至少成功调用两个不同工具；工具参数错误记为失败观测，可换工具重试。工具版本与观测摘要随报告入库。</p>
+  <p><a href="/">返回首页</a> · <a href="/agent">Agent 执行</a></p>
+</section></main></body></html>

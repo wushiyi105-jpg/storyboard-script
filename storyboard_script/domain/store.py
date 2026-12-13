@@ -1,4 +1,5 @@
 """SQLite persistence for storyboard_script."""
+
 from __future__ import annotations
 
 import json
@@ -28,6 +29,9 @@ CREATE TABLE IF NOT EXISTS storyboard_sheets (
     voiceover TEXT NOT NULL,
     proof TEXT NOT NULL,
     edits TEXT NOT NULL,
+    agent_plan TEXT NOT NULL DEFAULT '{}',
+    plan_sha256 TEXT NOT NULL DEFAULT '',
+    final_sha256 TEXT NOT NULL DEFAULT '',
     updated_at TEXT NOT NULL
 );
 """
@@ -44,6 +48,16 @@ class Store:
         self.conn = sqlite3.connect(self.path)
         self.conn.row_factory = sqlite3.Row
         self.conn.executescript(SCHEMA)
+        existing = {
+            row["name"] for row in self.conn.execute("PRAGMA table_info(storyboard_sheets)")
+        }
+        for column, ddl in (
+            ("agent_plan", "TEXT NOT NULL DEFAULT '{}'"),
+            ("plan_sha256", "TEXT NOT NULL DEFAULT ''"),
+            ("final_sha256", "TEXT NOT NULL DEFAULT ''"),
+        ):
+            if column not in existing:
+                self.conn.execute(f"ALTER TABLE storyboard_sheets ADD COLUMN {column} {ddl}")
         self.conn.commit()
 
     def close(self) -> None:
@@ -61,8 +75,8 @@ class Store:
             INSERT INTO storyboard_sheets (
                 report_id, case_id, title, input_sha256, version, status, shot_count,
                 total_seconds, verdict, payload, facts, gates, storyboard, voiceover,
-                proof, edits, updated_at
-            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                proof, edits, agent_plan, plan_sha256, final_sha256, updated_at
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             ON CONFLICT(report_id) DO UPDATE SET
                 title=excluded.title,
                 version=excluded.version,
@@ -76,6 +90,9 @@ class Store:
                 voiceover=excluded.voiceover,
                 proof=excluded.proof,
                 edits=excluded.edits,
+                agent_plan=excluded.agent_plan,
+                plan_sha256=excluded.plan_sha256,
+                final_sha256=excluded.final_sha256,
                 updated_at=excluded.updated_at
             """,
             (
@@ -95,6 +112,9 @@ class Store:
                 record["voiceover"],
                 record["proof"],
                 json.dumps(record.get("edits", []), ensure_ascii=False),
+                json.dumps(record.get("agent_plan", {}), ensure_ascii=False),
+                record.get("plan_sha256", ""),
+                record.get("final_sha256", ""),
                 record["updated_at"],
             ),
         )
@@ -123,6 +143,9 @@ class Store:
             "voiceover": row["voiceover"],
             "proof": row["proof"],
             "edits": json.loads(row["edits"]),
+            "agent_plan": json.loads(row["agent_plan"] or "{}"),
+            "plan_sha256": row["plan_sha256"],
+            "final_sha256": row["final_sha256"],
             "updated_at": row["updated_at"],
         }
 

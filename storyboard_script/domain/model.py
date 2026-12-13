@@ -1,4 +1,5 @@
 """Runtime model call for storyboard_script (OpenAI compatible, single request)."""
+
 from __future__ import annotations
 
 import json
@@ -190,6 +191,7 @@ class HttpTransport:
             self.timeout = float(timeout if timeout is not None else raw_timeout)
         except ValueError as exc:
             raise ModelConfigError(f"{ENV_TIMEOUT} must be numeric") from exc
+        self.requests_made = 0
 
     def ensure_ready(self) -> None:
         missing = [
@@ -219,6 +221,7 @@ class HttpTransport:
             },
             method="POST",
         )
+        self.requests_made += 1
         try:
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
                 payload = json.loads(response.read().decode("utf-8"))
@@ -236,3 +239,32 @@ class HttpTransport:
             return payload["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError) as exc:
             raise ModelOutputError("model response misses choices[0].message.content") from exc
+
+
+def probe_model() -> dict[str, Any]:
+    """Send one minimal request to verify the runtime model configuration."""
+    transport = HttpTransport()
+    content = transport.complete(
+        [{"role": "user", "content": '只回复 {"status":"ok"}，不要输出其他文字。'}]
+    )
+    return {
+        "status": "ok",
+        "detail": content[:80],
+        "requests": transport.requests_made,
+    }
+
+
+__all__ = [
+    "ENV_API_KEY",
+    "ENV_BASE_URL",
+    "ENV_MODEL",
+    "ENV_TIMEOUT",
+    "HttpTransport",
+    "ModelConfigError",
+    "ModelHTTPError",
+    "ModelOutputError",
+    "ModelTimeoutError",
+    "build_messages",
+    "parse_output",
+    "probe_model",
+]

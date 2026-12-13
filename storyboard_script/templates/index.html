@@ -5,32 +5,42 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>分镜脚本</title>
   <style>
-    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-           background: #f3f6f2; color: #1b231d; }
-    main { max-width: 900px; margin: 0 auto; padding: 44px 20px 64px; }
-    .card { background: #fff; border: 1px solid #d9e2d6; border-radius: 18px;
-            padding: 28px; box-shadow: 0 12px 32px rgba(30, 50, 32, .07); }
-    .tag { display: inline-block; background: #e9f3e4; color: #3d6b34; border-radius: 999px;
-           padding: 6px 12px; font-size: 13px; }
-    h1 { margin: 16px 0 8px; font-size: 32px; }
-    h2 { margin: 28px 0 10px; font-size: 18px; }
-    p { line-height: 1.75; color: #465244; }
-    code { background: #f1f4ef; padding: 2px 6px; border-radius: 6px; }
-    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 22px; }
-    .stat { background: #f7faf5; border: 1px solid #e3ebdf; border-radius: 14px; padding: 16px; }
-    .stat b { display: block; font-size: 26px; }
-    .stat span { color: #63705f; font-size: 13px; }
-    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
-    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid #e8eee4; }
-    .muted { color: #7b867a; font-size: 13px; }
+    :root { --ink:#1b231d; --muted:#63705f; --line:#e3ebdf; --brand:#3d6b34; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+           background:#f3f6f2; color:var(--ink); }
+    main { max-width:980px; margin:0 auto; padding:44px 20px 64px; }
+    .card { background:#fff; border:1px solid #d9e2d6; border-radius:20px;
+            padding:30px; box-shadow:0 12px 32px rgba(30,50,32,.07); }
+    .tag { display:inline-block; background:#e9f3e4; color:var(--brand); border-radius:999px;
+           padding:6px 12px; font-size:13px; }
+    h1 { margin:16px 0 8px; font-size:34px; letter-spacing:-.5px; }
+    h2 { margin:28px 0 10px; font-size:18px; }
+    p, li { line-height:1.75; color:#465244; }
+    code { background:#f1f4ef; padding:2px 6px; border-radius:6px; }
+    .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:22px; }
+    .stat { background:#f7faf5; border:1px solid var(--line); border-radius:14px; padding:16px; }
+    .stat b { display:block; font-size:28px; color:var(--brand); }
+    .stat span { color:var(--muted); font-size:13px; }
+    .entries { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:14px; }
+    .entry { display:block; text-decoration:none; color:inherit; background:#fbfcfa;
+             border:1px solid var(--line); border-radius:14px; padding:16px; }
+    .entry b { display:block; margin-bottom:4px; color:var(--brand); }
+    .entry span { color:var(--muted); font-size:13px; line-height:1.5; }
+    table { width:100%; border-collapse:collapse; margin-top:12px; font-size:14px; }
+    th, td { text-align:left; padding:9px 8px; border-bottom:1px solid #e8eee4; }
+    .muted { color:#7b867a; font-size:13px; }
+    .nav { margin-top:24px; font-size:14px; }
+    a { color:var(--brand); }
+    @media (max-width:720px) { .stats,.entries { grid-template-columns:1fr; } h1 { font-size:28px; } }
   </style>
 </head>
 <body>
 <main>
   <section class="card">
-    <span class="tag">B · 运行时模型 + 22 项门禁</span>
+    <span class="tag">C · 运行时模型真实参与 + 22 项门禁</span>
     <h1>分镜脚本</h1>
-    <p>脚本→分镜表与口播稿。程序先算字数、每镜秒数与总时长判定，模型只负责镜头设计，不能改数字。</p>
+    <p>脚本→分镜表与口播稿。程序先算字数、每镜秒数与总时长判定；Agent 先调只读工具核实行级事实，再一次性给出镜头设计，数字与原文不能改。</p>
     <div class="stats">
       <div class="stat"><b>{{ counts.sheets }}</b><span>分镜单</span></div>
       <div class="stat"><b>{{ counts.confirmed }}</b><span>已确认</span></div>
@@ -38,8 +48,17 @@
     </div>
     <h2>核心模型任务</h2>
     <p>{{ model_task }}。正式产物：{{ artifact }}。</p>
+    <div class="entries">
+      <a class="entry" href="/workbench"><b>工作台</b><span>统计、最近分镜单与状态</span></a>
+      <a class="entry" href="/reports-page"><b>分镜库</b><span>全部记录与详情入口</span></a>
+      <a class="entry" href="/agent"><b>Agent 执行</b><span>工具取证 → 分镜终稿 → 逐工具重放</span></a>
+      <a class="entry" href="/intake-page"><b>脚本录入</b><span>粘贴案件 JSON 生成草稿</span></a>
+      <a class="entry" href="/settings"><b>BYOK 设置</b><span>接口、模型与本地密文 Key</span></a>
+      <a class="entry" href="/about"><b>边界与可靠性</b><span>程序/模型分工与失败语义</span></a>
+    </div>
     <h2>接口</h2>
-    <p><code>POST /reports</code> 生成；<code>GET /sheet</code> 分镜表；<code>GET /voiceover</code> 口播稿；
+    <p><code>POST /reports</code> 生成；<code>POST /agent/reports</code> Agent 生成；
+       <code>GET /sheet</code> 分镜表；<code>GET /voiceover</code> 口播稿；
        <code>POST /edits</code> 改稿；<code>POST /confirm</code> 确认。CLI 用
        <code>python -m storyboard_script run --input 样例.json</code>。</p>
     <h2>最近分镜单</h2>
@@ -59,6 +78,7 @@
     {% else %}
     <p class="muted">还没有分镜单。先跑 <code>POST /reports</code> 或 CLI <code>run</code>。</p>
     {% endif %}
+    <p class="nav"><a href="/healthz">健康检查</a> · <a href="/sample">查看样例</a></p>
   </section>
 </main>
 </body>

@@ -5,21 +5,25 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ record.report_id }} · 分镜脚本</title>
   <style>
-    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-           background: #f3f6f2; color: #1b231d; }
-    main { max-width: 1000px; margin: 0 auto; padding: 40px 20px 64px; }
-    .card { background: #fff; border: 1px solid #d9e2d6; border-radius: 18px;
-            padding: 26px; margin-bottom: 18px; box-shadow: 0 10px 26px rgba(30, 50, 32, .06); }
-    h1 { margin: 8px 0 6px; font-size: 26px; }
-    h2 { margin: 0 0 12px; font-size: 17px; }
-    p, li { line-height: 1.7; color: #465244; }
-    code { background: #f1f4ef; padding: 2px 6px; border-radius: 6px; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #e8eee4; vertical-align: top; }
-    .pill { display: inline-block; border-radius: 999px; padding: 3px 9px; font-size: 12px;
-            background: #e9f3e4; color: #3d6b34; }
-    .fail { background: #fdeaea; color: #a02a2a; }
-    .muted { color: #7b867a; font-size: 13px; }
+    :root { --brand:#3d6b34; --line:#e3ebdf; --muted:#63705f; }
+    body { margin:0; font-family:system-ui,-apple-system,"PingFang SC",sans-serif; background:#f3f6f2; color:#1b231d; }
+    main { max-width:1040px; margin:0 auto; padding:40px 20px 64px; }
+    .card { background:#fff; border:1px solid #d9e2d6; border-radius:18px;
+            padding:26px; margin-bottom:18px; box-shadow:0 10px 26px rgba(30,50,32,.06); }
+    h1 { margin:8px 0 6px; font-size:28px; }
+    h2 { margin:0 0 12px; font-size:17px; }
+    p,li { line-height:1.7; color:#465244; }
+    code { background:#f1f4ef; padding:2px 6px; border-radius:6px; }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th,td { text-align:left; padding:8px 6px; border-bottom:1px solid #e8eee4; vertical-align:top; }
+    .pill { display:inline-block; border-radius:999px; padding:3px 9px; font-size:12px;
+            background:#e9f3e4; color:var(--brand); }
+    .fail { background:#fdeaea; color:#a02a2a; }
+    .muted { color:var(--muted); font-size:13px; }
+    .nav { font-size:14px; line-height:1.9; }
+    a { color:var(--brand); text-decoration:none; }
+    pre { white-space:pre-wrap; background:#f7faf5; padding:12px; border-radius:10px; font-size:12px; }
+    @media (max-width:760px) { main { padding:20px 12px 40px; } .card { padding:18px; } }
   </style>
 </head>
 <body>
@@ -32,6 +36,10 @@
     <p>{{ anchors|join("；") }}</p>
     <p>分镜表：<a href="/sheet?report_id={{ record.report_id }}">Markdown</a> ·
        口播稿：<a href="/voiceover?report_id={{ record.report_id }}">纯文本</a></p>
+    {% if record.plan_sha256 %}
+    <p class="muted">计划 SHA <code>{{ record.plan_sha256[:16] }}…</code>
+       终稿 SHA <code>{{ record.final_sha256[:16] }}…</code></p>
+    {% endif %}
   </section>
 
   <section class="card">
@@ -66,6 +74,15 @@
     {% endfor %}
   </section>
 
+  {% if plan.summary %}
+  <section class="card">
+    <h2>Agent 计划与轨迹</h2>
+    <p class="muted">步数 {{ plan.summary.step_count }} · 工具调用 {{ plan.summary.tool_calls }} ·
+       工具版本 {{ plan.summary.tool_version }}</p>
+    <pre>{{ plan.explanation }}</pre>
+  </section>
+  {% endif %}
+
   <section class="card">
     <h2>门禁</h2>
     <table>
@@ -77,6 +94,11 @@
       </tr>
       {% endfor %}
     </table>
+  </section>
+
+  <section class="card nav">
+    <a href="/">返回首页</a> · <a href="/workbench">工作台</a> ·
+    <a href="/reports-page">分镜库</a> · <a href="/agent">Agent 执行</a>
   </section>
 </main>
 </body>
