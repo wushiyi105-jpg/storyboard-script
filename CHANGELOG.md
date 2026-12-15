@@ -6,7 +6,7 @@
 - base 普通确认、Agent 确认共用同一完整验真入口；confirmed 重复确认也先验真。Agent 计划严格校验完整键集、连续步号、唯一 final、成功/失败工具重放、摘要/说明/请求数和来源绑定。
 - 人工编辑保留原计划与模型稿，记录逐字段 before/after、前后摘要和连续版本；编辑日志可重放，篡改返回 409/CLI 8。
 - 修复 STB-R2：base/Agent/Web/CLI/探活逐次解析有效配置，外部环境值按字段优先于 SQLite，绝不把保存值写入全局环境；空 Key 不发 Authorization；清应用 Key 保留地址/模型和外部 Key。
-- 修复 STB-R3：新增 23 个核心证据文件、双合法分镜稿、真实 Agent HTTP 交换、失败恢复、编辑/确认链、BYOK 观察、manifest 原始字节复核和单字节损坏负例。
+- 修复 STB-R3：新增 27 个核心证据文件、双合法分镜稿、真实 Agent HTTP 交换、失败恢复、编辑/确认链、BYOK 观察、manifest 原始字节复核和单字节损坏负例。
 - 版本 0.3.1；测试新增 provenance/BYOK 负例，CI 新增 provenance-evidence artifact。
 
 ## 0.3.0 - 2026-12-14

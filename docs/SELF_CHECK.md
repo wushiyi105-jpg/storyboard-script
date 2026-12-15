@@ -14,7 +14,7 @@
 | 多页 UI | 10 | 8 页均 HTTP 200；10 张截图；390 宽无横向溢出 |
 | BYOK | 9 | SQLite 异或密文、末四位掩码；外部环境值按字段优先；空 Key 不发 Bearer；清 Key 保留地址/模型与外部 Key |
 | 失败语义 | 9 | 未配置 503、超时 504、计划/门禁 422、未知 404、重放/篡改 409 |
-| 测试与证据 | 8 | 新增 provenance/BYOK 负例；25 个核心证据文件、双合法稿、真实 Agent HTTP、失败恢复与编辑链；manifest 原始字节复核 |
+| 测试与证据 | 8 | 新增 provenance/BYOK 负例；27 个核心证据文件、双合法稿、真实 Agent HTTP、失败恢复与编辑链；manifest 原始字节复核 |
 | 文档 | 8 | README / CHANGELOG / PAGES / AI_CAPABILITIES / BUILD_STATUS / 本文件 |
 
 ## 本地已执行
@@ -24,7 +24,7 @@
 - 领域层合成冒烟：base 生成 `SB-DE5E5BC964B7`，6 镜、22.2 秒、22/22 门禁；编辑 v2/v3 后确认 `confirmed`。
 - `scripts/agent_evidence.py`：3 步、2 工具、3 次真实 loopback HTTP、22/22，计划/终稿/轨迹 SHA 均为 64 位。
 - `scripts/ci_evidence.py`：合成 HTTP 1 次、成品 5901B/1009B、确定性通过、`G3-1` 失败模式通过、未配置 `ModelConfigError`。
-- `scripts/stb_evidence.py`：25 个核心证据文件、双合法分镜稿、失败恢复、编辑/确认、BYOK 与单字节负例；manifest 25/25 复核通过。
+- `scripts/stb_evidence.py`：27 个核心证据文件、双合法分镜稿、失败恢复、编辑/确认、BYOK 与单字节负例；manifest 27/27 复核通过。
 - 本机未运行项目 pytest/E2E；Web TestClient、截图与双版本测试留给远端 CI。
 
 ## 约束

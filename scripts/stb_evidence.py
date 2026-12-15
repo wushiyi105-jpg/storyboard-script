@@ -81,6 +81,16 @@ def base_run(output: dict[str, Any], db: Path) -> dict[str, Any]:
         store.close()
 
 
+def exchange_summary(exchange: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "model": exchange["request"].get("model"),
+        "path": exchange["path"],
+        "authorization_present": exchange["authorization_present"],
+        "authorization_tail": exchange["authorization_tail"],
+        "status": exchange["status"],
+    }
+
+
 def base_confirm(record: dict[str, Any], db: Path) -> dict[str, Any]:
     store = Store(db)
     try:
@@ -144,8 +154,10 @@ def main() -> int:
         configure(stub, db_dir / "base-a.sqlite3")
         stub.queue = [json.dumps(build_output(FACTS), ensure_ascii=False)]
         base_a = base_run(build_output(FACTS), db_dir / "base-a.sqlite3")
+        base_a_http = exchange_summary(stub.exchanges[-1])
         text(BUILD / "base-a-storyboard.md", base_a["storyboard"])
         text(BUILD / "base-a-voiceover.txt", base_a["voiceover"])
+        dump(BUILD / "base-a-http-exchanges.json", stub.exchanges[-1:])
         dump(BUILD / "base-a-review.json", {
             "report_id": base_a["report_id"],
             "stage": base_a["stage"],
@@ -167,10 +179,13 @@ def main() -> int:
 
         output_b = variant()
         configure(stub, db_dir / "base-b.sqlite3")
+        os.environ["STORYBOARD_SCRIPT_MODEL_NAME"] = "synthetic-model-b"
         stub.queue = [json.dumps(output_b, ensure_ascii=False)]
         base_b = base_run(output_b, db_dir / "base-b.sqlite3")
+        base_b_http = exchange_summary(stub.exchanges[-1])
         text(BUILD / "base-b-storyboard.md", base_b["storyboard"])
         text(BUILD / "base-b-voiceover.txt", base_b["voiceover"])
+        dump(BUILD / "base-b-http-exchanges.json", stub.exchanges[-1:])
         dump(BUILD / "base-b-review.json", {
             "report_id": base_b["report_id"],
             "stage": base_b["stage"],
@@ -295,27 +310,43 @@ def main() -> int:
         db = db_dir / "byok.sqlite3"
         configure(stub, db)
         os.environ.pop("STORYBOARD_SCRIPT_MODEL_API_KEY", None)
+        os.environ.pop("STORYBOARD_SCRIPT_MODEL_BASE_URL", None)
+        os.environ.pop("STORYBOARD_SCRIPT_MODEL_NAME", None)
         save_settings(stub.base_url, "saved-model", "saved-key-aaaa")
         HttpTransport().complete([{"role": "user", "content": "{}"}])
-        live["saved_key_tail"] = stub.exchanges[-1]["authorization_tail"]
-        live["saved_key_present"] = stub.exchanges[-1]["authorization_present"]
+        live["saved"] = exchange_summary(stub.exchanges[-1])
         os.environ["STORYBOARD_SCRIPT_MODEL_API_KEY"] = "external-key-bbbb"
+        os.environ["STORYBOARD_SCRIPT_MODEL_BASE_URL"] = stub.base_url
+        os.environ["STORYBOARD_SCRIPT_MODEL_NAME"] = "synthetic-model-a"
         HttpTransport().complete([{"role": "user", "content": "{}"}])
-        live["external_key_tail"] = stub.exchanges[-1]["authorization_tail"]
-        live["external_key_present"] = stub.exchanges[-1]["authorization_present"]
+        live["external"] = exchange_summary(stub.exchanges[-1])
         os.environ.pop("STORYBOARD_SCRIPT_MODEL_BASE_URL", None)
         os.environ.pop("STORYBOARD_SCRIPT_MODEL_NAME", None)
         cleared = clear_key()
         live["clear_retains_address"] = cleared["base_url"] == stub.base_url
         live["clear_retains_model"] = cleared["model"] == "saved-model"
         live["clear_keeps_external_key"] = effective_config().api_key == "external-key-bbbb"
-        os.environ["STORYBOARD_SCRIPT_MODEL_BASE_URL"] = stub.base_url
-        os.environ["STORYBOARD_SCRIPT_MODEL_NAME"] = "synthetic-model-a"
-        os.environ.pop("STORYBOARD_SCRIPT_MODEL_API_KEY", None)
         HttpTransport().complete([{"role": "user", "content": "{}"}])
-        live["empty_key_no_authorization"] = not stub.exchanges[-1]["authorization_present"]
+        live["cleared_with_external"] = exchange_summary(stub.exchanges[-1])
+        os.environ.pop("STORYBOARD_SCRIPT_MODEL_API_KEY", None)
+        os.environ.pop("STORYBOARD_SCRIPT_MODEL_BASE_URL", None)
+        os.environ.pop("STORYBOARD_SCRIPT_MODEL_NAME", None)
+        HttpTransport().complete([{"role": "user", "content": "{}"}])
+        live["cleared_empty"] = exchange_summary(stub.exchanges[-1])
+        live["empty_key_no_authorization"] = not live["cleared_empty"]["authorization_present"]
+        live["no_old_saved_bearer_after_clear"] = (
+            not live["cleared_empty"]["authorization_present"]
+            and live["cleared_empty"]["authorization_tail"] != "aaaa"
+        )
+        live["external_config_overrides_saved"] = (
+            live["external"]["model"] != live["saved"]["model"]
+            and live["external"]["authorization_tail"] != live["saved"]["authorization_tail"]
+        )
         live["saved_and_external_rotated"] = (
-            live["saved_key_tail"] == "aaaa" and live["external_key_tail"] == "bbbb"
+            live["saved"]["authorization_tail"] == "aaaa"
+            and live["external"]["authorization_tail"] == "bbbb"
+            and live["saved"]["model"] == "saved-model"
+            and live["external"]["model"] == "synthetic-model-a"
         )
     dump(BUILD / "live-byok.json", live)
 
@@ -332,8 +363,10 @@ def main() -> int:
     summary = {
         "base_a": base_a["report_id"],
         "base_a_final_sha256": base_a["final_sha256"],
+        "base_a_http": base_a_http,
         "base_b": base_b["report_id"],
         "base_b_final_sha256": base_b["final_sha256"],
+        "base_b_http": base_b_http,
         "different_storyboards": base_a["storyboard"] != base_b["storyboard"],
         "agent": agent_record["report_id"],
         "agent_plan_sha256": agent_record["plan_sha256"],

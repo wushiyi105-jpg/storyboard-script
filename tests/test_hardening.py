@@ -69,6 +69,31 @@ def test_confirm_detects_case_and_gate_changes(case, stub, store, monkeypatch, t
         confirm_report(store, record["report_id"])
 
 
+def test_confirm_detects_stored_storyboard_change(case, stub, store, monkeypatch, tmp_path) -> None:
+    _configure(stub, monkeypatch, tmp_path)
+    record = run_report(case, store)
+    changed_storyboard = record["storyboard"].replace("山雾茶铺", "山雾茶铺改", 1)
+    store.conn.execute(
+        "UPDATE storyboard_sheets SET storyboard = ? WHERE report_id = ?",
+        (changed_storyboard, record["report_id"]),
+    )
+    store.conn.commit()
+    with pytest.raises(TamperError):
+        confirm_report(store, record["report_id"])
+
+
+def test_confirm_detects_input_sha_change(case, stub, store, monkeypatch, tmp_path) -> None:
+    _configure(stub, monkeypatch, tmp_path)
+    record = run_report(case, store)
+    store.conn.execute(
+        "UPDATE storyboard_sheets SET input_sha256 = ? WHERE report_id = ?",
+        ("0" * 64, record["report_id"]),
+    )
+    store.conn.commit()
+    with pytest.raises(TamperError):
+        confirm_report(store, record["report_id"])
+
+
 def test_confirm_detects_gate_change(case, stub, store, monkeypatch, tmp_path) -> None:
     _configure(stub, monkeypatch, tmp_path)
     record = run_report(case, store)
