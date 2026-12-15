@@ -34,6 +34,7 @@ def _configure(monkeypatch: pytest.MonkeyPatch, stub, tmp_path: Path) -> None:
     monkeypatch.setenv(model.ENV_API_KEY, "test-key")
     monkeypatch.setenv(model.ENV_MODEL, "stub-model")
     monkeypatch.setenv(model.ENV_TIMEOUT, "5")
+    monkeypatch.setenv("STORYBOARD_SCRIPT_DB", str(tmp_path / "settings.sqlite3"))
     monkeypatch.setenv(
         "STORYBOARD_SCRIPT_SYNTHETIC_EVIDENCE", str(tmp_path / "evidence" / "synthetic.json")
     )
@@ -89,7 +90,8 @@ def test_gate_failure_when_model_changes_duration(
     assert store.history() == []
 
 
-def test_missing_model_config_fails_explicitly(case, store, monkeypatch) -> None:
+def test_missing_model_config_fails_explicitly(case, store, monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("STORYBOARD_SCRIPT_DB", str(tmp_path / "missing.sqlite3"))
     for name in ("ENV_BASE_URL", "ENV_API_KEY", "ENV_MODEL"):
         monkeypatch.delenv(getattr(model, name), raising=False)
     with pytest.raises(ModelConfigError):
@@ -135,8 +137,9 @@ def test_confirm_then_locked(case, stub, store, monkeypatch, tmp_path) -> None:
     record = run_report(case, store)
     confirmed = confirm_report(store, record["report_id"])
     assert confirmed["status"] == "confirmed"
-    with pytest.raises(AlreadyConfirmedError):
-        confirm_report(store, record["report_id"])
+    repeat = confirm_report(store, record["report_id"])
+    assert repeat["status"] == "confirmed"
+    assert repeat["final_sha256"] == confirmed["final_sha256"]
     with pytest.raises(AlreadyConfirmedError):
         apply_edits(store, record["report_id"], {"title": "改个标题再说"})
 

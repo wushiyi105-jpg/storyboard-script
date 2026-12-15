@@ -6,6 +6,8 @@ import json
 import os
 import urllib.error
 import urllib.request
+from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 from typing import Any
 
 from storyboard_script.domain import spec
@@ -31,6 +33,45 @@ ENV_BASE_URL = "STORYBOARD_SCRIPT_MODEL_BASE_URL"
 ENV_API_KEY = "STORYBOARD_SCRIPT_MODEL_API_KEY"
 ENV_MODEL = "STORYBOARD_SCRIPT_MODEL_NAME"
 ENV_TIMEOUT = "STORYBOARD_SCRIPT_MODEL_TIMEOUT"
+
+
+@dataclass(frozen=True)
+class ModelConfig:
+    """One resolved model configuration used for a single operation."""
+
+    base_url: str = ""
+    model: str = ""
+    api_key: str = ""
+    timeout: float = 20.0
+    sources: dict[str, str] = dataclass_field(default_factory=dict)
+
+
+def resolve_config() -> ModelConfig:
+    """Resolve external environment values over saved SQLite values, per field."""
+    from storyboard_script.domain.ai_settings import effective_config
+
+    return effective_config()
+
+
+def from_env() -> ModelConfig:
+    """Explicit environment-only snapshot, kept for diagnostics."""
+    raw_timeout = os.environ.get(ENV_TIMEOUT, "20")
+    try:
+        timeout = float(raw_timeout)
+    except ValueError as exc:
+        raise ModelConfigError(f"{ENV_TIMEOUT} must be numeric") from exc
+    return ModelConfig(
+        base_url=os.environ.get(ENV_BASE_URL, "").rstrip("/"),
+        model=os.environ.get(ENV_MODEL, ""),
+        api_key=os.environ.get(ENV_API_KEY, ""),
+        timeout=timeout,
+        sources={
+            "base_url": "env" if os.environ.get(ENV_BASE_URL) else "none",
+            "model": "env" if os.environ.get(ENV_MODEL) else "none",
+            "api_key": "env" if os.environ.get(ENV_API_KEY) else "none",
+            "timeout": "env" if os.environ.get(ENV_TIMEOUT) else "default",
+        },
+    )
 
 REQUIRED_SHOT_FIELDS = (
     "shot_id",
@@ -182,15 +223,18 @@ def parse_output(content: str) -> dict[str, Any]:
 class HttpTransport:
     """Single POST /chat/completions call; no retries, explicit failures."""
 
-    def __init__(self, timeout: float | None = None) -> None:
-        self.base_url = os.environ.get(ENV_BASE_URL, "").rstrip("/")
-        self.api_key = os.environ.get(ENV_API_KEY, "")
-        self.model = os.environ.get(ENV_MODEL, "")
-        raw_timeout = os.environ.get(ENV_TIMEOUT, "30")
-        try:
-            self.timeout = float(timeout if timeout is not None else raw_timeout)
-        except ValueError as exc:
-            raise ModelConfigError(f"{ENV_TIMEOUT} must be numeric") from exc
+    def __init__(
+        self,
+        timeout: float | None = None,
+        config: ModelConfig | None = None,
+    ) -> None:
+        resolved = config or resolve_config()
+        self.base_url = resolved.base_url.rstrip("/")
+        self.api_key = resolved.api_key
+        self.model = resolved.model
+        self.timeout = float(timeout if timeout is not None else resolved.timeout)
+        if self.timeout <= 0:
+            raise ModelConfigError("model timeout must be positive")
         self.requests_made = 0
 
     def ensure_ready(self) -> None:
@@ -198,7 +242,6 @@ class HttpTransport:
             name
             for name, value in (
                 (ENV_BASE_URL, self.base_url),
-                (ENV_API_KEY, self.api_key),
                 (ENV_MODEL, self.model),
             )
             if not value
@@ -212,13 +255,13 @@ class HttpTransport:
             {"model": self.model, "messages": messages, "temperature": 0.2},
             ensure_ascii=False,
         ).encode("utf-8")
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
         request = urllib.request.Request(
             f"{self.base_url}/chat/completions",
             data=body,
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {self.api_key}",
-            },
+            headers=headers,
             method="POST",
         )
         self.requests_made += 1
@@ -260,11 +303,14 @@ __all__ = [
     "ENV_MODEL",
     "ENV_TIMEOUT",
     "HttpTransport",
+    "ModelConfig",
     "ModelConfigError",
     "ModelHTTPError",
     "ModelOutputError",
     "ModelTimeoutError",
     "build_messages",
+    "from_env",
     "parse_output",
     "probe_model",
+    "resolve_config",
 ]

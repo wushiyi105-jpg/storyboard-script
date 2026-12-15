@@ -36,6 +36,7 @@ def _step_record(
     observation: dict[str, Any] | None = None,
     error: str = "",
     observation_sha256: str = "",
+    output: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     return {
         "step": index,
@@ -46,6 +47,7 @@ def _step_record(
         "ok": ok,
         "observation": observation,
         "observation_sha256": observation_sha256,
+        "output": output,
         "error": error,
     }
 
@@ -141,7 +143,7 @@ def run_agent_plan(
             message = f"invalid final output: {type(exc).__name__}: {exc}"
             trace.append(_step_record(index, "final", step, ok=False, error=message))
             raise PlanError(message) from exc
-        trace.append(_step_record(index, "final", step, ok=True))
+        trace.append(_step_record(index, "final", step, ok=True, output=step["output"]))
         return checked, trace
     raise PlanStepLimitError(f"plan exceeded {max_steps} steps without final")
 
@@ -174,6 +176,121 @@ def plan_summary(trace: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def validate_plan(
+    facts: dict[str, Any],
+    source_refs: list[dict[str, Any]] | None,
+    container: Any,
+    model_output: dict[str, Any],
+) -> None:
+    """Validate the persisted plan, replay every step, and bind the unique final."""
+    if not isinstance(container, dict):
+        raise PlanError("agent plan must be an object")
+    expected_keys = {"plan", "summary", "explanation", "requests_made", "source_ids"}
+    if set(container) != expected_keys:
+        raise PlanError(f"agent plan keys must be exactly {sorted(expected_keys)}")
+    trace = container["plan"]
+    if not isinstance(trace, list) or not trace:
+        raise PlanError("agent plan trace must be a non-empty array")
+    if len(trace) > TOOL_STEP_LIMIT:
+        raise PlanError("agent plan exceeds the step limit")
+    allowed = {
+        "step",
+        "action",
+        "tool",
+        "args",
+        "reason",
+        "ok",
+        "observation",
+        "observation_sha256",
+        "output",
+        "error",
+    }
+    registry = ToolRegistry(facts, source_refs)
+    final_indexes: list[int] = []
+    successes: list[str] = []
+    for expected, item in enumerate(trace, start=1):
+        if not isinstance(item, dict):
+            raise PlanError(f"step {expected} must be an object")
+        if set(item) != allowed:
+            raise PlanError(f"step {expected} keys must be exactly {sorted(allowed)}")
+        if item.get("step") != expected:
+            raise PlanError(f"step numbering must be consecutive at {expected}")
+        action = item.get("action")
+        if action not in {"tool", "final"}:
+            raise PlanError(f"step {expected} action must be tool or final")
+        if not isinstance(item.get("reason"), str) or not item["reason"].strip():
+            raise PlanError(f"step {expected} reason must be a non-empty string")
+        if action == "tool":
+            if not isinstance(item.get("tool"), str) or not item["tool"].strip():
+                raise PlanError(f"step {expected} tool must be a non-empty string")
+            if not isinstance(item.get("args"), dict):
+                raise PlanError(f"step {expected} args must be an object")
+            if item.get("output") is not None:
+                raise PlanError(f"step {expected} tool cannot carry final output")
+            if not isinstance(item.get("ok"), bool):
+                raise PlanError(f"step {expected} ok must be boolean")
+            if item["ok"]:
+                if item.get("error") != "":
+                    raise PlanError(f"step {expected} successful tool carries an error")
+                observation = item.get("observation")
+                if not isinstance(observation, dict):
+                    raise PlanError(f"step {expected} successful tool lacks observation")
+                try:
+                    result = registry.call(item["tool"], item["args"])
+                except ToolError as exc:
+                    raise PlanError(
+                        f"successful tool no longer replays at step {expected}: {exc}"
+                    ) from exc
+                if result["observation"] != observation:
+                    raise PlanError(f"tool observation content mismatch at step {expected}")
+                if result["observation_sha256"] != item.get("observation_sha256"):
+                    raise PlanError(f"tool observation digest mismatch at step {expected}")
+                successes.append(item["tool"])
+            else:
+                if item.get("observation") is not None or item.get("observation_sha256") != "":
+                    raise PlanError(f"step {expected} failed tool carries an observation")
+                error = item.get("error")
+                if not isinstance(error, str) or not error:
+                    raise PlanError(f"step {expected} failed tool lacks error")
+                try:
+                    registry.call(item["tool"], item["args"])
+                except ToolError as exc:
+                    replay = f"{type(exc).__name__}: {exc}"
+                    if replay != error:
+                        raise PlanError(f"failed tool replay mismatch at step {expected}") from exc
+                else:
+                    raise PlanError(
+                        f"failed tool unexpectedly replays successfully at step {expected}"
+                    )
+            continue
+        final_indexes.append(expected)
+        if expected != len(trace):
+            raise PlanError("final must be the last step")
+        if item.get("tool") is not None or item.get("args") != {}:
+            raise PlanError("final step cannot carry tool fields")
+        if item.get("ok") is not True or item.get("error") != "":
+            raise PlanError("final step must be successful")
+        if item.get("observation") is not None or item.get("observation_sha256") != "":
+            raise PlanError("final step cannot carry a tool observation")
+        output = item.get("output")
+        if not isinstance(output, dict):
+            raise PlanError("final step must carry an output object")
+        if validate_output(facts, output) != model_output:
+            raise PlanError("final output does not match the persisted model output")
+    if final_indexes != [len(trace)]:
+        raise PlanError("plan must contain exactly one final step")
+    if len(set(successes)) < 2:
+        raise PlanError("final requires observations from two distinct tools")
+    if container.get("summary") != plan_summary(trace):
+        raise PlanError("plan summary does not match the replayed trace")
+    if container.get("explanation") != explain_trace(trace):
+        raise PlanError("plan explanation does not match the replayed trace")
+    if container.get("requests_made") != len(trace):
+        raise PlanError("requests_made does not match the decision count")
+    if container.get("source_ids") != model_output.get("source_ids"):
+        raise PlanError("plan source_ids do not match the final output")
+
+
 def explain_trace(trace: list[dict[str, Any]]) -> str:
     lines: list[str] = []
     for item in trace:
@@ -201,4 +318,5 @@ __all__ = [
     "replay_tools",
     "run_agent_plan",
     "validate_output",
+    "validate_plan",
 ]

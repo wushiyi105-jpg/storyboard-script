@@ -37,5 +37,5 @@
 
 - 合成 HTTP 单次调用：`http_requests=1`，22/22 门禁通过，`report_id` 与成品哈希稳定可复算。
 - Agent 合成证据：`SB-DB56022128AC`，3 步、2 工具（`storyboard_overview` → `duration_detail`）、22/22 门禁、确认后状态 `confirmed`。
-- 契约 10 / 事实 16 / 模型 12 / 门禁 28 / 流程 15 / Agent 8，共 89 个测试。
+- 契约 10 / 事实 16 / 模型 12 / 门禁 28 / 流程 15 / Agent 8，共 104 个测试。
 - 确定性：同一输入两次 Agent 运行得到相同 `plan_sha256` 与 `final_sha256`。

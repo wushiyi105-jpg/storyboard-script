@@ -1,4 +1,4 @@
-"""SQLite persistence for storyboard_script."""
+"""SQLite persistence for storyboard_script with full provenance."""
 
 from __future__ import annotations
 
@@ -32,9 +32,35 @@ CREATE TABLE IF NOT EXISTS storyboard_sheets (
     agent_plan TEXT NOT NULL DEFAULT '{}',
     plan_sha256 TEXT NOT NULL DEFAULT '',
     final_sha256 TEXT NOT NULL DEFAULT '',
+    case_json TEXT NOT NULL DEFAULT '{}',
+    draft TEXT NOT NULL DEFAULT '{}',
+    original_output TEXT NOT NULL DEFAULT '{}',
+    model_output TEXT NOT NULL DEFAULT '{}',
+    digests TEXT NOT NULL DEFAULT '{}',
+    stage TEXT NOT NULL DEFAULT 'base',
+    render_status TEXT NOT NULL DEFAULT 'draft',
+    edited INTEGER NOT NULL DEFAULT 0,
+    edit_log TEXT NOT NULL DEFAULT '[]',
+    model_meta TEXT NOT NULL DEFAULT '{}',
     updated_at TEXT NOT NULL
 );
 """
+
+EXTRA_COLUMNS = (
+    ("agent_plan", "TEXT NOT NULL DEFAULT '{}'"),
+    ("plan_sha256", "TEXT NOT NULL DEFAULT ''"),
+    ("final_sha256", "TEXT NOT NULL DEFAULT ''"),
+    ("case_json", "TEXT NOT NULL DEFAULT '{}'"),
+    ("draft", "TEXT NOT NULL DEFAULT '{}'"),
+    ("original_output", "TEXT NOT NULL DEFAULT '{}'"),
+    ("model_output", "TEXT NOT NULL DEFAULT '{}'"),
+    ("digests", "TEXT NOT NULL DEFAULT '{}'"),
+    ("stage", "TEXT NOT NULL DEFAULT 'base'"),
+    ("render_status", "TEXT NOT NULL DEFAULT 'draft'"),
+    ("edited", "INTEGER NOT NULL DEFAULT 0"),
+    ("edit_log", "TEXT NOT NULL DEFAULT '[]'"),
+    ("model_meta", "TEXT NOT NULL DEFAULT '{}'"),
+)
 
 
 def default_db_path() -> Path:
@@ -51,11 +77,7 @@ class Store:
         existing = {
             row["name"] for row in self.conn.execute("PRAGMA table_info(storyboard_sheets)")
         }
-        for column, ddl in (
-            ("agent_plan", "TEXT NOT NULL DEFAULT '{}'"),
-            ("plan_sha256", "TEXT NOT NULL DEFAULT ''"),
-            ("final_sha256", "TEXT NOT NULL DEFAULT ''"),
-        ):
+        for column, ddl in EXTRA_COLUMNS:
             if column not in existing:
                 self.conn.execute(f"ALTER TABLE storyboard_sheets ADD COLUMN {column} {ddl}")
         self.conn.commit()
@@ -75,16 +97,21 @@ class Store:
             INSERT INTO storyboard_sheets (
                 report_id, case_id, title, input_sha256, version, status, shot_count,
                 total_seconds, verdict, payload, facts, gates, storyboard, voiceover,
-                proof, edits, agent_plan, plan_sha256, final_sha256, updated_at
-            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                proof, edits, agent_plan, plan_sha256, final_sha256, case_json, draft,
+                original_output, model_output, digests, stage, render_status, edited,
+                edit_log, model_meta, updated_at
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             ON CONFLICT(report_id) DO UPDATE SET
+                case_id=excluded.case_id,
                 title=excluded.title,
+                input_sha256=excluded.input_sha256,
                 version=excluded.version,
                 status=excluded.status,
                 shot_count=excluded.shot_count,
                 total_seconds=excluded.total_seconds,
                 verdict=excluded.verdict,
                 payload=excluded.payload,
+                facts=excluded.facts,
                 gates=excluded.gates,
                 storyboard=excluded.storyboard,
                 voiceover=excluded.voiceover,
@@ -93,6 +120,16 @@ class Store:
                 agent_plan=excluded.agent_plan,
                 plan_sha256=excluded.plan_sha256,
                 final_sha256=excluded.final_sha256,
+                case_json=excluded.case_json,
+                draft=excluded.draft,
+                original_output=excluded.original_output,
+                model_output=excluded.model_output,
+                digests=excluded.digests,
+                stage=excluded.stage,
+                render_status=excluded.render_status,
+                edited=excluded.edited,
+                edit_log=excluded.edit_log,
+                model_meta=excluded.model_meta,
                 updated_at=excluded.updated_at
             """,
             (
@@ -115,6 +152,16 @@ class Store:
                 json.dumps(record.get("agent_plan", {}), ensure_ascii=False),
                 record.get("plan_sha256", ""),
                 record.get("final_sha256", ""),
+                json.dumps(record.get("case", {}), ensure_ascii=False),
+                json.dumps(record.get("draft", {}), ensure_ascii=False),
+                json.dumps(record.get("original_output", {}), ensure_ascii=False),
+                json.dumps(record.get("model_output", {}), ensure_ascii=False),
+                json.dumps(record.get("digests", {}), ensure_ascii=False),
+                record.get("stage", "base"),
+                record.get("render_status", record["status"]),
+                1 if record.get("edited") else 0,
+                json.dumps(record.get("edit_log", []), ensure_ascii=False),
+                json.dumps(record.get("model_meta", {}), ensure_ascii=False),
                 record["updated_at"],
             ),
         )
@@ -126,6 +173,7 @@ class Store:
         ).fetchone()
         if row is None:
             return None
+        keys = set(row.keys())
         return {
             "report_id": row["report_id"],
             "case_id": row["case_id"],
@@ -146,6 +194,16 @@ class Store:
             "agent_plan": json.loads(row["agent_plan"] or "{}"),
             "plan_sha256": row["plan_sha256"],
             "final_sha256": row["final_sha256"],
+            "case": json.loads(row["case_json"] or "{}"),
+            "draft": json.loads(row["draft"] or "{}"),
+            "original_output": json.loads(row["original_output"] or "{}"),
+            "model_output": json.loads(row["model_output"] or "{}"),
+            "digests": json.loads(row["digests"] or "{}"),
+            "stage": row["stage"] if "stage" in keys else "base",
+            "render_status": row["render_status"] if "render_status" in keys else row["status"],
+            "edited": bool(row["edited"]) if "edited" in keys else False,
+            "edit_log": json.loads(row["edit_log"] or "[]"),
+            "model_meta": json.loads(row["model_meta"] or "{}"),
             "updated_at": row["updated_at"],
         }
 

@@ -96,6 +96,8 @@ class StubModel:
 
     def __init__(self) -> None:
         self.requests: list[dict[str, Any]] = []
+        self.exchanges: list[dict[str, Any]] = []
+        self.queue: list[str] = []
         self.fail_status: int | None = None
         self.raw_content: str | None = None
         outer = self
@@ -103,15 +105,29 @@ class StubModel:
         class Handler(BaseHTTPRequestHandler):
             def do_POST(self) -> None:  # noqa: N802
                 length = int(self.headers.get("Content-Length", "0"))
-                body = json.loads(self.rfile.read(length).decode("utf-8"))
+                raw = self.rfile.read(length).decode("utf-8")
+                body = json.loads(raw)
+                auth = self.headers.get("Authorization", "")
                 outer.requests.append(body)
                 if outer.fail_status:
+                    outer.exchanges.append(
+                        {
+                            "path": self.path,
+                            "authorization_present": bool(auth),
+                            "authorization_tail": auth[-4:] if auth else "",
+                            "request": body,
+                            "status": outer.fail_status,
+                            "response": {"error": "stub"},
+                        }
+                    )
                     self.send_response(outer.fail_status)
                     self.end_headers()
                     self.wfile.write(b'{"error":"stub"}')
                     return
                 try:
-                    if outer.raw_content is not None:
+                    if outer.queue:
+                        content = outer.queue.pop(0)
+                    elif outer.raw_content is not None:
                         content = outer.raw_content
                     else:
                         payload = json.loads(body["messages"][-1]["content"])
@@ -128,7 +144,18 @@ class StubModel:
                     self.end_headers()
                     self.wfile.write(data)
                     return
-                data = json.dumps(envelope(json.loads(content)), ensure_ascii=False).encode("utf-8")
+                response = envelope(json.loads(content))
+                outer.exchanges.append(
+                    {
+                        "path": self.path,
+                        "authorization_present": bool(auth),
+                        "authorization_tail": auth[-4:] if auth else "",
+                        "request": body,
+                        "status": 200,
+                        "response": response,
+                    }
+                )
+                data = json.dumps(response, ensure_ascii=False).encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(data)))

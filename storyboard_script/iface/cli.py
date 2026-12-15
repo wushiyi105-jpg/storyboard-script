@@ -9,6 +9,7 @@ import typer
 from rich.console import Console
 
 from storyboard_script import __version__
+from storyboard_script.domain.agent import confirm_agent, run_agent_report
 from storyboard_script.domain.engine import (
     AlreadyConfirmedError,
     CaseValidationError,
@@ -27,6 +28,7 @@ from storyboard_script.domain.model import (
     ModelHTTPError,
     ModelTimeoutError,
 )
+from storyboard_script.domain.plan import PlanError
 from storyboard_script.domain.store import Store
 
 app = typer.Typer(help="分镜脚本：脚本→分镜表与口播稿")
@@ -89,6 +91,46 @@ def run(
 
 
 @app.command()
+def agent(
+    input_path: Annotated[Path, typer.Option("--input", "-i", exists=True, dir_okay=False)],
+) -> None:
+    """Run the read-only-tool agent, then store the validated storyboard."""
+    store = _open_store()
+    try:
+        record = run_agent_report(load_case(input_path), store)
+    except CaseValidationError as exc:
+        _fail(f"输入无效：{exc}", 2)
+    except ModelConfigError as exc:
+        _fail(f"模型未配置：{exc}", 3)
+    except ModelTimeoutError as exc:
+        _fail(f"模型超时：{exc}", 4)
+    except (ModelHTTPError, ModelOutputError, GateFailure, PlanError) as exc:
+        _fail(f"模型输出、计划或门禁失败：{exc}", 5)
+    finally:
+        store.close()
+    console.print(
+        f"[green]已生成 {record['report_id']}：{record['shot_count']} 个镜头，"
+        f"{record['total_seconds']:.1f} 秒，判定 {record['verdict']}[/green]"
+    )
+    console.print(record["report_id"])
+
+
+@app.command("agent-confirm")
+def agent_confirm(report_id: Annotated[str, typer.Option("--report-id", "-r")]) -> None:
+    """Confirm an agent report through the same full provenance check as Web."""
+    store = _open_store()
+    try:
+        record = confirm_agent(store, report_id)
+    except KeyError:
+        _fail(f"找不到报告：{report_id}", 7)
+    except (TamperError, GateFailure, PlanError) as exc:
+        _fail(f"确认失败：{exc}", 8)
+    finally:
+        store.close()
+    console.print(f"[green]已确认 {record['report_id']}[/green]")
+
+
+@app.command()
 def show(report_id: Annotated[str, typer.Option("--report-id", "-r")]) -> None:
     """Print one report header."""
     store = _open_store()
@@ -148,6 +190,8 @@ def revise(
         _fail(f"找不到报告：{report_id}", 7)
     except AlreadyConfirmedError as exc:
         _fail(str(exc), 8)
+    except TamperError as exc:
+        _fail(f"校验失败：{exc}", 8)
     except EditRejectedError as exc:
         _fail(f"编辑被拒：{exc}", 6)
     finally:

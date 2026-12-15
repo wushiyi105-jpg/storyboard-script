@@ -225,6 +225,8 @@ def edits(payload: dict[str, Any]) -> JSONResponse:
         raise HTTPException(status_code=404, detail=f"report not found: {report_id}") from exc
     except AlreadyConfirmedError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except TamperError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except EditRejectedError as exc:
         raise HTTPException(
             status_code=422,
@@ -362,6 +364,8 @@ def agent_confirm(payload: dict[str, Any]) -> JSONResponse:
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=f"report not found: {report_id}") from exc
     except PlanError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except TamperError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     finally:
         store.close()

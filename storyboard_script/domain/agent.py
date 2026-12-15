@@ -8,16 +8,16 @@ from pathlib import Path
 from typing import Any
 
 from storyboard_script.domain import spec
-from storyboard_script.domain.ai_settings import apply_env
 from storyboard_script.domain.engine import (
-    CaseValidationError,
-    _now,
+    TamperError,
+    _build_record,
+    _facts_for_case,
     _report_id,
-    _store_facts,
-    canonical_digest,
+    build_draft,
+    confirm_report,
     validate_case,
 )
-from storyboard_script.domain.facts import FactsError, compute_facts, sha256_text
+from storyboard_script.domain.facts import sha256_text
 from storyboard_script.domain.gate import GateFailure, run_gates
 from storyboard_script.domain.model import HttpTransport, build_messages
 from storyboard_script.domain.plan import (
@@ -25,8 +25,8 @@ from storyboard_script.domain.plan import (
     dump_trace,
     explain_trace,
     plan_summary,
-    replay_tools,
     run_agent_plan,
+    validate_plan,
 )
 from storyboard_script.domain.render import render_storyboard, render_voiceover
 
@@ -115,7 +115,6 @@ class ModelDecider:
     """Make one HTTP call per plan step using the configured runtime model."""
 
     def __init__(self, facts: dict[str, Any], transport: Any | None = None) -> None:
-        apply_env()
         self.facts = facts
         self.transport = transport or HttpTransport()
         self.requests_made = 0
@@ -167,16 +166,13 @@ def run_agent_report(
     transport: Any | None = None,
 ) -> dict[str, Any]:
     validate_case(case)
-    try:
-        facts = compute_facts(case)
-    except FactsError as exc:
-        raise CaseValidationError(str(exc)) from exc
-    facts["case_id"] = case["case_id"].strip()
+    facts = _facts_for_case(case)
+    draft = build_draft(case)
     if decide is None:
         decide = ModelDecider(facts, transport)
     output, trace = run_agent_plan(facts, case.get("sources", []), decide)
     requests = getattr(decide, "requests_made", 0)
-    report_id = _report_id(case, facts)
+    report_id = _report_id(case, facts, "agent")
     storyboard = render_storyboard(facts, output, [], report_id)
     gates = run_gates(facts, output, storyboard)
     if not all(item["passed"] for item in gates):
@@ -190,57 +186,34 @@ def run_agent_report(
         "requests_made": requests,
         "source_ids": output["source_ids"],
     }
-    record = {
-        "report_id": report_id,
-        "case_id": case["case_id"].strip(),
-        "title": output["title"].strip(),
-        "input_sha256": canonical_digest(case),
-        "version": 1,
-        "status": "model_validated",
-        "shot_count": len(output["shots"]),
-        "total_seconds": float(output["total_seconds"]),
-        "verdict": output["pacing"],
-        "payload": output,
-        "facts": _store_facts(facts),
-        "gates": gates,
-        "storyboard": storyboard,
-        "voiceover": voiceover,
-        "proof": sha256_text(storyboard),
-        "edits": [],
-        "agent_plan": plan_payload,
-        "plan_sha256": sha256_text(
-            json.dumps(plan_payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-        ),
-        "final_sha256": sha256_text(storyboard + "\n" + voiceover + "\n" + dump_trace(trace)),
-        "updated_at": _now(),
-    }
+    validate_plan(facts, case.get("sources", []), plan_payload, output)
+    if transport is None:
+        transport = getattr(decide, "transport", None)
+    record = _build_record(
+        case,
+        facts,
+        draft,
+        output,
+        gates,
+        storyboard,
+        voiceover,
+        stage="agent",
+        status="model_validated",
+        transport=transport,
+        agent_plan=plan_payload,
+    )
     store.save(record)
     _write_agent_evidence(record, trace)
     return record
 
 
 def confirm_agent(store: Any, report_id: str) -> dict[str, Any]:
-    record = store.get(report_id)
-    if record is None:
+    current = store.get(report_id)
+    if current is None:
         raise KeyError(f"unknown report: {report_id}")
-    if record["status"] == "confirmed":
-        return record
-    if record["proof"] != sha256_text(record["storyboard"]):
-        raise PlanError(f"storyboard hash drifted for {report_id}")
-    facts = record["facts"]
-    replay_tools(facts, [], record["agent_plan"].get("plan", []))
-    gates = run_gates(facts, record["payload"], record["storyboard"])
-    failed = [item["gate"] for item in gates if not item["passed"]]
-    if failed:
-        raise PlanError("确认失败：门禁未通过 " + ", ".join(failed))
-    record["status"] = "confirmed"
-    record["gates"] = gates
-    record["version"] = record["version"] + 1
-    record["updated_at"] = _now()
-    record["edits"] = record["edits"] + [
-        {"version": record["version"], "note": "Agent 结果确认，逐工具重放通过"}
-    ]
-    store.save(record)
+    if current.get("stage") != "agent":
+        raise PlanError("agent confirmation requires an agent-stage report")
+    record = confirm_report(store, report_id)
     _write_agent_evidence(record, record["agent_plan"].get("plan", []))
     return record
 
@@ -258,6 +231,7 @@ __all__ = [
     "ENV_AGENT_EVIDENCE",
     "ModelDecider",
     "ModelDecisionError",
+    "TamperError",
     "agent_trace_view",
     "build_agent_messages",
     "confirm_agent",
