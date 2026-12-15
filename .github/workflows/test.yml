@@ -60,14 +60,23 @@ jobs:
           assert summary["failure_recovered"] is True, summary
           assert summary["http_requests"]["agent"] == 3, summary
           assert summary["http_requests"]["failure"] == 4, summary
-          assert summary["manifest_count"] == 25, summary
+          assert summary["base_a_http"]["model"] == "synthetic-model-a", summary
+          assert summary["base_b_http"]["model"] == "synthetic-model-b", summary
+          assert summary["base_a_http"]["authorization_present"] is True, summary
+          assert summary["base_b_http"]["authorization_present"] is True, summary
+          assert summary["manifest_count"] == 27, summary
           assert summary["byok"]["clear_retains_address"] is True
           assert summary["byok"]["clear_retains_model"] is True
           assert summary["byok"]["clear_keeps_external_key"] is True
           assert summary["byok"]["saved_and_external_rotated"] is True
           assert summary["byok"]["empty_key_no_authorization"] is True
+          assert summary["byok"]["external_config_overrides_saved"] is True
+          assert summary["byok"]["no_old_saved_bearer_after_clear"] is True
+          assert summary["byok"]["saved"]["authorization_tail"] == "aaaa", summary
+          assert summary["byok"]["external"]["authorization_tail"] == "bbbb", summary
+          assert summary["byok"]["cleared_with_external"]["authorization_tail"] == "bbbb", summary
           manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
-          assert manifest["count"] == len(manifest["files"]) == 25
+          assert manifest["count"] == len(manifest["files"]) == 27
           assert manifest["all_ok"] is True
           for entry in manifest["files"]:
               data = (root / entry["path"]).read_bytes()
