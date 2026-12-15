@@ -99,6 +99,18 @@ def base_confirm(record: dict[str, Any], db: Path) -> dict[str, Any]:
         store.close()
 
 
+def stored_record(db: Path, report_id: str) -> dict[str, Any]:
+    """Re-open SQLite and return the full persisted object, not a projection."""
+    store = Store(db)
+    try:
+        record = store.get(report_id)
+    finally:
+        store.close()
+    if record is None:
+        raise RuntimeError(f"stored record missing: {report_id}")
+    return record
+
+
 def agent_run(
     decisions: list[dict[str, Any]] | None,
     output: dict[str, Any],
@@ -136,11 +148,23 @@ def agent_run(
             else:
                 stub.queue = [json.dumps(item, ensure_ascii=False) for item in decisions]
             record = run_agent_report(CASE, store)
+            draft_stored = store.get(record["report_id"])
+            if draft_stored is None:
+                raise RuntimeError(f"stored agent draft missing: {record['report_id']}")
             exchanges = json.loads(json.dumps(stub.exchanges, ensure_ascii=False))
         confirmed = confirm_agent(store, record["report_id"])
+        confirmed_stored = store.get(record["report_id"])
+        if confirmed_stored is None:
+            raise RuntimeError(f"stored agent confirmation missing: {record['report_id']}")
     finally:
         store.close()
-    return {"record": record, "confirmed": confirmed, "exchanges": exchanges}
+    return {
+        "record": record,
+        "draft": draft_stored,
+        "confirmed": confirmed,
+        "confirmed_stored": confirmed_stored,
+        "exchanges": exchanges,
+    }
 
 
 def main() -> int:
@@ -158,24 +182,13 @@ def main() -> int:
         text(BUILD / "base-a-storyboard.md", base_a["storyboard"])
         text(BUILD / "base-a-voiceover.txt", base_a["voiceover"])
         dump(BUILD / "base-a-http-exchanges.json", stub.exchanges[-1:])
-        dump(BUILD / "base-a-review.json", {
-            "report_id": base_a["report_id"],
-            "stage": base_a["stage"],
-            "status": base_a["status"],
-            "shot_count": base_a["shot_count"],
-            "total_seconds": base_a["total_seconds"],
-            "gates": base_a["gates"],
-            "proof": base_a["proof"],
-            "final_sha256": base_a["final_sha256"],
-            "digests": base_a["digests"],
-        })
+        base_a_stored = stored_record(db_dir / "base-a.sqlite3", base_a["report_id"])
+        dump(BUILD / "base-a-review.json", base_a_stored)
         base_a_confirmed = base_confirm(base_a, db_dir / "base-a.sqlite3")
-        dump(BUILD / "base-a-confirm.json", {
-            "report_id": base_a_confirmed["report_id"],
-            "status": base_a_confirmed["status"],
-            "version": base_a_confirmed["version"],
-            "final_sha256": base_a_confirmed["final_sha256"],
-        })
+        base_a_confirmed_stored = stored_record(
+            db_dir / "base-a.sqlite3", base_a_confirmed["report_id"]
+        )
+        dump(BUILD / "base-a-confirm.json", base_a_confirmed_stored)
 
         output_b = variant()
         configure(stub, db_dir / "base-b.sqlite3")
@@ -186,24 +199,13 @@ def main() -> int:
         text(BUILD / "base-b-storyboard.md", base_b["storyboard"])
         text(BUILD / "base-b-voiceover.txt", base_b["voiceover"])
         dump(BUILD / "base-b-http-exchanges.json", stub.exchanges[-1:])
-        dump(BUILD / "base-b-review.json", {
-            "report_id": base_b["report_id"],
-            "stage": base_b["stage"],
-            "status": base_b["status"],
-            "shot_count": base_b["shot_count"],
-            "total_seconds": base_b["total_seconds"],
-            "gates": base_b["gates"],
-            "proof": base_b["proof"],
-            "final_sha256": base_b["final_sha256"],
-            "digests": base_b["digests"],
-        })
+        base_b_stored = stored_record(db_dir / "base-b.sqlite3", base_b["report_id"])
+        dump(BUILD / "base-b-review.json", base_b_stored)
         base_b_confirmed = base_confirm(base_b, db_dir / "base-b.sqlite3")
-        dump(BUILD / "base-b-confirm.json", {
-            "report_id": base_b_confirmed["report_id"],
-            "status": base_b_confirmed["status"],
-            "version": base_b_confirmed["version"],
-            "final_sha256": base_b_confirmed["final_sha256"],
-        })
+        base_b_confirmed_stored = stored_record(
+            db_dir / "base-b.sqlite3", base_b_confirmed["report_id"]
+        )
+        dump(BUILD / "base-b-confirm.json", base_b_confirmed_stored)
 
     agent = agent_run(None, build_output(FACTS), db_dir / "agent.sqlite3")
     agent_record = agent["record"]
@@ -211,25 +213,10 @@ def main() -> int:
     text(BUILD / "agent-voiceover.txt", agent_record["voiceover"])
     dump(BUILD / "agent-plan.json", agent_record["agent_plan"])
     dump(BUILD / "agent-http-exchanges.json", agent["exchanges"])
-    dump(BUILD / "agent-review.json", {
-        "report_id": agent_record["report_id"],
-        "stage": agent_record["stage"],
-        "status": agent_record["status"],
-        "shot_count": agent_record["shot_count"],
-        "total_seconds": agent_record["total_seconds"],
-        "gates": agent_record["gates"],
-        "proof": agent_record["proof"],
-        "plan_sha256": agent_record["plan_sha256"],
-        "final_sha256": agent_record["final_sha256"],
-        "digests": agent_record["digests"],
-        "agent_plan": agent_record["agent_plan"],
-    })
-    dump(BUILD / "agent-confirm.json", {
-        "report_id": agent["confirmed"]["report_id"],
-        "status": agent["confirmed"]["status"],
-        "version": agent["confirmed"]["version"],
-        "final_sha256": agent["confirmed"]["final_sha256"],
-    })
+    agent_stored = agent["draft"]
+    dump(BUILD / "agent-review.json", agent_stored)
+    agent_confirmed_stored = agent["confirmed_stored"]
+    dump(BUILD / "agent-confirm.json", agent_confirmed_stored)
 
     failure_decisions = [
         {
@@ -264,6 +251,8 @@ def main() -> int:
             edit_target.save(edit_before)
         finally:
             edit_target.close()
+        edit_before_stored = stored_record(edit_store.path, edit_before["report_id"])
+        dump(BUILD / "edit-before.json", edit_before_stored)
         edited = apply_edits(
             edit_store,
             edit_before["report_id"],
@@ -272,38 +261,110 @@ def main() -> int:
                 "shots": {"S-01": {"performance_note": "眼神稳定，句尾收住"}},
             },
         )
-        dump(BUILD / "edit-before.json", {
-            "report_id": edit_before["report_id"],
-            "version": edit_before["version"],
-            "payload": edit_before["payload"],
-            "agent_plan": edit_before["agent_plan"],
-            "model_output": edit_before["model_output"],
-            "final_sha256": edit_before["final_sha256"],
-        })
-        dump(BUILD / "edit-after.json", {
-            "report_id": edited["report_id"],
-            "version": edited["version"],
-            "status": edited["status"],
-            "render_status": edited["render_status"],
-            "edited": edited["edited"],
-            "payload": edited["payload"],
-            "agent_plan": edited["agent_plan"],
-            "model_output": edited["model_output"],
-            "final_sha256": edited["final_sha256"],
-        })
-        dump(BUILD / "edit-log.json", edited["edit_log"])
+        edited_stored = stored_record(edit_store.path, edited["report_id"])
+        dump(BUILD / "edit-after.json", edited_stored)
+        dump(BUILD / "edit-log.json", edited_stored["edit_log"])
         edit_confirmed = confirm_agent(edit_store, edited["report_id"])
-        dump(BUILD / "edit-confirm.json", {
-            "report_id": edit_confirmed["report_id"],
-            "status": edit_confirmed["status"],
-            "version": edit_confirmed["version"],
-            "render_status": edit_confirmed["render_status"],
-            "final_sha256": edit_confirmed["final_sha256"],
-        })
-        text(BUILD / "edit-confirm-storyboard.md", edit_confirmed["storyboard"])
-        text(BUILD / "edit-confirm-voiceover.txt", edit_confirmed["voiceover"])
+        edit_confirmed_stored = stored_record(edit_store.path, edit_confirmed["report_id"])
+        dump(BUILD / "edit-confirm.json", edit_confirmed_stored)
+        text(BUILD / "edit-confirm-storyboard.md", edit_confirmed_stored["storyboard"])
+        text(BUILD / "edit-confirm-voiceover.txt", edit_confirmed_stored["voiceover"])
     finally:
         edit_store.close()
+
+    record_specs = [
+        (
+            "base-a-draft",
+            "base-a-review.json",
+            base_a_stored,
+            "base-a-storyboard.md",
+            "base-a-voiceover.txt",
+        ),
+        (
+            "base-a-confirmed",
+            "base-a-confirm.json",
+            base_a_confirmed_stored,
+            "base-a-storyboard.md",
+            "base-a-voiceover.txt",
+        ),
+        (
+            "base-b-draft",
+            "base-b-review.json",
+            base_b_stored,
+            "base-b-storyboard.md",
+            "base-b-voiceover.txt",
+        ),
+        (
+            "base-b-confirmed",
+            "base-b-confirm.json",
+            base_b_confirmed_stored,
+            "base-b-storyboard.md",
+            "base-b-voiceover.txt",
+        ),
+        (
+            "agent-draft",
+            "agent-review.json",
+            agent_stored,
+            "agent-storyboard.md",
+            "agent-voiceover.txt",
+        ),
+        (
+            "agent-confirmed",
+            "agent-confirm.json",
+            agent_confirmed_stored,
+            "agent-storyboard.md",
+            "agent-voiceover.txt",
+        ),
+        (
+            "edit-before",
+            "edit-before.json",
+            edit_before_stored,
+            "agent-storyboard.md",
+            "agent-voiceover.txt",
+        ),
+        (
+            "edit-after",
+            "edit-after.json",
+            edited_stored,
+            "edit-confirm-storyboard.md",
+            "edit-confirm-voiceover.txt",
+        ),
+        (
+            "edit-confirmed",
+            "edit-confirm.json",
+            edit_confirmed_stored,
+            "edit-confirm-storyboard.md",
+            "edit-confirm-voiceover.txt",
+        ),
+    ]
+    record_index = []
+    for name, file_name, record, storyboard_file, voiceover_file in record_specs:
+        record_index.append(
+            {
+                "name": name,
+                "file": file_name,
+                "report_id": record["report_id"],
+                "stage": record["stage"],
+                "version": record["version"],
+                "status": record["status"],
+                "edited": record["edited"],
+                "input_sha256": record["input_sha256"],
+                "final_sha256": record["final_sha256"],
+                "storyboard_file": storyboard_file,
+                "voiceover_file": voiceover_file,
+                "storyboard_sha256": record["digests"]["storyboard_sha256"],
+                "voiceover_sha256": record["digests"]["voiceover_sha256"],
+                "object_keys": sorted(record.keys()),
+            }
+        )
+    dump(
+        BUILD / "record-index.json",
+        {
+            "all_full_records": True,
+            "record_count": len(record_index),
+            "records": record_index,
+        },
+    )
 
     live: dict[str, Any] = {}
     with StubModel() as stub:
@@ -374,6 +435,8 @@ def main() -> int:
         "failure_recovered": failure["confirmed"]["status"] == "confirmed",
         "edit_final_sha256": edited["final_sha256"],
         "manifest_count": total_files,
+        "record_snapshot_count": len(record_index),
+        "full_records": True,
         "manifest_all_ok": True,
         "byok": live,
         "http_requests": {
@@ -391,6 +454,8 @@ def main() -> int:
         f"- Agent：{agent_record['report_id']} / plan `{agent_record['plan_sha256']}`\n"
         "- 失败恢复：`failure-recovery.json`（首步参数失败后继续）\n"
         "- 编辑日志：`edit-log.json`；确认：`edit-confirm.json`\n"
+        f"- 完整快照：`record-index.json` 索引 {len(record_index)} 个"
+        "直接由 `Store.get()` 读取的完整对象\n"
         f"- BYOK：`live-byok.json`；清单：`manifest.json`（{total_files} 个核心文件）\n"
         "- `manifest-verification.json` 逐字节复核；`tamper.json` 单字节负例。\n\n"
         "边界：合成模型只证明链路与持久化，不证明真实模型创作质量。\n",

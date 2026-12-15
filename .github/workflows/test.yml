@@ -64,7 +64,7 @@ jobs:
           assert summary["base_b_http"]["model"] == "synthetic-model-b", summary
           assert summary["base_a_http"]["authorization_present"] is True, summary
           assert summary["base_b_http"]["authorization_present"] is True, summary
-          assert summary["manifest_count"] == 27, summary
+          assert summary["manifest_count"] == 28, summary
           assert summary["byok"]["clear_retains_address"] is True
           assert summary["byok"]["clear_retains_model"] is True
           assert summary["byok"]["clear_keeps_external_key"] is True
@@ -76,12 +76,78 @@ jobs:
           assert summary["byok"]["external"]["authorization_tail"] == "bbbb", summary
           assert summary["byok"]["cleared_with_external"]["authorization_tail"] == "bbbb", summary
           manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
-          assert manifest["count"] == len(manifest["files"]) == 27
+          assert manifest["count"] == len(manifest["files"]) == 28
           assert manifest["all_ok"] is True
           for entry in manifest["files"]:
               data = (root / entry["path"]).read_bytes()
               assert len(data) == entry["bytes"], entry["path"]
               assert hashlib.sha256(data).hexdigest() == entry["sha256"], entry["path"]
+          required = {
+              "report_id", "case_id", "title", "input_sha256", "version", "status",
+              "shot_count", "total_seconds", "verdict", "payload", "facts", "gates",
+              "storyboard", "voiceover", "proof", "edits", "agent_plan", "plan_sha256",
+              "final_sha256", "case", "draft", "original_output", "model_output",
+              "digests", "stage", "render_status", "edited", "edit_log", "model_meta",
+              "updated_at",
+          }
+          def record(name):
+              value = json.loads((root / name).read_text(encoding="utf-8"))
+              assert required <= set(value), (name, sorted(required - set(value)))
+              assert value["storyboard"] and value["voiceover"], name
+              assert value["case"] and value["draft"] and value["facts"], name
+              assert value["payload"] and value["model_output"], name
+              assert len(value["gates"]) == 22, name
+              return value
+          base_a = record("base-a-review.json")
+          base_a_conf = record("base-a-confirm.json")
+          base_b = record("base-b-review.json")
+          base_b_conf = record("base-b-confirm.json")
+          agent = record("agent-review.json")
+          agent_conf = record("agent-confirm.json")
+          edit_before = record("edit-before.json")
+          edit_after = record("edit-after.json")
+          edit_conf = record("edit-confirm.json")
+          assert base_a["report_id"] == summary["base_a"]
+          assert base_a["stage"] == "base" and base_a["status"] == "draft"
+          assert base_a["version"] == 1
+          assert base_a["final_sha256"] == summary["base_a_final_sha256"]
+          assert base_a["case"] == json.loads((root / "case.json").read_text(encoding="utf-8"))
+          assert base_a["storyboard"] == (root / "base-a-storyboard.md").read_text(encoding="utf-8")
+          assert base_a["voiceover"] == (root / "base-a-voiceover.txt").read_text(encoding="utf-8")
+          assert base_a_conf["report_id"] == base_a["report_id"]
+          assert base_a_conf["status"] == "confirmed" and base_a_conf["version"] == 1
+          assert base_b["report_id"] == summary["base_b"]
+          assert base_b["stage"] == "base" and base_b["status"] == "draft"
+          assert base_b["version"] == 1
+          assert base_b["final_sha256"] == summary["base_b_final_sha256"]
+          assert base_b["storyboard"] == (root / "base-b-storyboard.md").read_text(encoding="utf-8")
+          assert base_b["voiceover"] == (root / "base-b-voiceover.txt").read_text(encoding="utf-8")
+          assert base_b_conf["report_id"] == base_b["report_id"]
+          assert base_b_conf["status"] == "confirmed" and base_b_conf["version"] == 1
+          assert agent["report_id"] == summary["agent"]
+          assert agent["stage"] == "agent" and agent["status"] == "model_validated"
+          assert agent["version"] == 1
+          assert agent["plan_sha256"] == summary["agent_plan_sha256"]
+          assert agent["final_sha256"] == summary["agent_final_sha256"]
+          assert agent["storyboard"] == (root / "agent-storyboard.md").read_text(encoding="utf-8")
+          assert agent["voiceover"] == (root / "agent-voiceover.txt").read_text(encoding="utf-8")
+          assert agent_conf["report_id"] == agent["report_id"]
+          assert agent_conf["status"] == "confirmed" and agent_conf["version"] == 1
+          assert edit_before["status"] == "model_validated" and edit_before["version"] == 1
+          assert edit_after["version"] == 2 and edit_after["edited"] is True
+          assert edit_after["render_status"] == "edited" and edit_after["edit_log"]
+          assert edit_after["payload"] != edit_before["payload"]
+          assert edit_conf["status"] == "confirmed" and edit_conf["version"] == 2
+          assert edit_conf["edit_log"] == edit_after["edit_log"]
+          assert edit_conf["storyboard"] == (root / "edit-confirm-storyboard.md").read_text(encoding="utf-8")
+          assert edit_conf["voiceover"] == (root / "edit-confirm-voiceover.txt").read_text(encoding="utf-8")
+          index = json.loads((root / "record-index.json").read_text(encoding="utf-8"))
+          assert index["all_full_records"] is True
+          assert index["record_count"] == len(index["records"]) == 9
+          assert summary["record_snapshot_count"] == 9
+          assert summary["full_records"] is True
+          by_name = {item["name"]: item for item in index["records"]}
+          assert by_name["edit-confirmed"]["final_sha256"] == edit_conf["final_sha256"]
           verification = json.loads((root / "manifest-verification.json").read_text(encoding="utf-8"))
           assert verification["all_ok"] is True
           tamper = json.loads((root / "tamper.json").read_text(encoding="utf-8"))
